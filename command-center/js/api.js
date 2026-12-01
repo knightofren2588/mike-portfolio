@@ -21,7 +21,8 @@ const PROSPECT_COLUMNS = [
   'notes', 'created_at', 'updated_at'
 ].join(',');
 
-// provider_message_id is intentionally not requested: nothing in the UI needs it.
+// provider_message_id is intentionally NOT part of the snapshot. Only the Outgoing Email screens read it, with their own
+// read-only select (getProviderMessageIds below), so every other screen is unchanged.
 const MESSAGE_COLUMNS = [
   'id', 'prospect_id', 'message_type', 'subject', 'body', 'status', 'approved',
   'scheduled_at', 'sent_at', 'created_at'
@@ -178,6 +179,7 @@ let cache = null;
 let inflight = null;
 let discoveryCache = null;
 let healthCache = null;
+let providerIdCache = null;
 let generation = 0; // bumped by clearCache(): a load that was in flight when you signed out must not refill the cache
 
 export function clearCache() {
@@ -185,7 +187,30 @@ export function clearCache() {
   inflight = null;
   discoveryCache = null;
   healthCache = null;
+  providerIdCache = null;
   generation++;
+}
+
+/**
+ * Provider Message-IDs for the Outgoing Email screens (read-only select; admin-only through RLS). Fail-soft: if the column
+ * cannot be read, the screens still work and say the Message-ID is unavailable. Cached until Refresh or sign-out.
+ * Returns { available, byId: Map(messageId -> Message-ID), truncated }.
+ */
+export async function getProviderMessageIds(options) {
+  if (providerIdCache && !(options && options.force)) return providerIdCache;
+  const startedInGeneration = generation;
+  let result;
+  try {
+    const got = await selectAll('outreach_messages', 'id,provider_message_id', 'created_at', (q) => q.not('provider_message_id', 'is', null));
+    const byId = new Map();
+    got.rows.forEach((r) => byId.set(String(r.id), r.provider_message_id));
+    result = { available: true, byId: byId, truncated: got.truncated };
+  } catch (err) {
+    if (err && err.authExpired) throw err; // a dead session is still a dead session
+    result = { available: false, byId: new Map(), truncated: false };
+  }
+  if (startedInGeneration === generation) providerIdCache = result;
+  return result;
 }
 
 /** Discovered businesses (read-only), loaded on demand and cached until Refresh or sign-out. */
@@ -226,7 +251,7 @@ export async function getDiscoveryFindings(candidateId) {
 /** Load (or reuse) one read-only snapshot of the CRM. */
 export function getSnapshot(options) {
   const force = !!(options && options.force);
-  if (force) { discoveryCache = null; healthCache = null; } // Refresh re-reads discovery data too
+  if (force) { discoveryCache = null; healthCache = null; providerIdCache = null; } // Refresh re-reads discovery data too
   if (cache && !force) return Promise.resolve(cache);
   if (inflight) return inflight;
 

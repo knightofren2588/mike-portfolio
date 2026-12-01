@@ -23,7 +23,7 @@ export const NAV = [
       { route: 'discovery', label: 'Discovery', badge: 'discovery' }
     ]
   },
-  { group: 'Activity', items: [{ route: 'activity', label: 'Activity Feed' }] },
+  { group: 'Activity', items: [{ route: 'activity', label: 'Activity Feed' }, { route: 'outgoing', label: 'Outgoing Email' }] },
   { group: 'Automation', items: [{ route: 'status', label: 'System Status', badge: 'status', alert: true }] }
 ];
 

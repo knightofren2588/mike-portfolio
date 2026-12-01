@@ -8,7 +8,7 @@
 
 import { sb, startupError } from './supabaseClient.js';
 import * as auth from './auth.js';
-import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDiscoveryHealth } from './api.js';
+import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDiscoveryHealth, getProviderMessageIds } from './api.js';
 import { h, clear, notice } from './dom.js';
 import { closeActiveModal } from './modal.js';
 import { endSession, onSessionEnd } from './utilities/session.js';
@@ -30,6 +30,8 @@ import * as status from './views/status.js';
 import * as discovery from './views/discovery.js';
 import * as discoveryDetail from './views/discoveryDetail.js';
 import { isAwaitingVerification } from './utilities/discovery.js';
+import * as outgoing from './views/outgoing.js';
+import * as outgoingDetail from './views/outgoingDetail.js';
 
 const ROUTES = {
   overview: { view: overview },
@@ -37,6 +39,7 @@ const ROUTES = {
   pipeline: { view: pipeline },
   prospects: { view: prospects, detail: prospectDetail },
   discovery: { view: discovery, detail: discoveryDetail },
+  outgoing: { view: outgoing, detail: outgoingDetail },
   activity: { view: activity },
   status: { view: status }
 };
@@ -192,7 +195,7 @@ async function renderRoute() {
     if (token !== renderToken || !main || !shell) return; // a newer navigation, or the session ended
 
     const route = ROUTES[r.name];
-    const view = (r.name === 'prospects' || r.name === 'discovery') && r.segments[1] ? route.detail : route.view;
+    const view = (r.name === 'prospects' || r.name === 'discovery' || r.name === 'outgoing') && r.segments[1] ? route.detail : route.view;
     const ctx = {
       snap: snap,
       route: r,
@@ -205,6 +208,12 @@ async function renderRoute() {
     if (r.name === 'discovery') {
       ctx.discovery = await getDiscovery();
       if (r.segments[1] && ctx.discovery.available) ctx.discoveryFindings = await getDiscoveryFindings(r.segments[1]);
+      if (token !== renderToken || !main || !shell) return;
+    }
+
+    // Outgoing Email History also reads the provider Message-IDs (one read-only select; a problem there never blocks the page).
+    if (r.name === 'outgoing') {
+      ctx.providerIds = await getProviderMessageIds();
       if (token !== renderToken || !main || !shell) return;
     }
 

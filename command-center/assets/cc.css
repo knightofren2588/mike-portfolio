@@ -63,7 +63,7 @@ a { color: var(--accent); }
 
 .cc-form { display: flex; flex-direction: column; gap: 0.6rem; }
 .cc-form label { font-size: 0.85rem; color: var(--muted); }
-.cc-form input, .cc-toolbar select {
+.cc-form input, .cc-toolbar select, .cc-toolbar input[type="search"] {
   background: var(--bg); color: var(--text); border: 1px solid var(--border);
   border-radius: 8px; padding: 0.65rem 0.75rem; font: inherit;
 }
@@ -410,7 +410,7 @@ body.cc-modal-open { overflow: hidden; }
   /* ----- touch targets (44px) ----- */
   .cc-btn { min-height: 44px; }
   .cc-nav-link { min-height: 44px; }
-  .cc-field input, .cc-field select, .cc-form input, .cc-toolbar select, .cc-modal-field input { min-height: 44px; }
+  .cc-field input, .cc-field select, .cc-form input, .cc-toolbar select, .cc-toolbar input[type="search"], .cc-modal-field input { min-height: 44px; }
   .cc-toolbar select { flex: 1 1 12rem; }
   .cc-badge { white-space: normal; overflow-wrap: anywhere; }
 
@@ -837,3 +837,10 @@ p.cc-hcard-exception { margin: 0.2rem 0; color: #ffd0d8; overflow-wrap: anywhere
   .cc-ai-composer-info { flex: 1 1 100%; order: 2; }
   .cc-ai-send { flex: 1 1 100%; order: 1; }
 }
+
+/* ---------- Outgoing Email History (Step 780) ---------- */
+.cc-toolbar input[type="search"] { flex: 1 1 16rem; min-width: 0; }
+.cc-textblock-full { max-height: none; }
+.cc-mono { font-family: var(--mono); overflow-wrap: anywhere; }
+.cc-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 0.75rem; }
+.cc-timeline li { border-left: 2px solid var(--border); padding-left: 0.8rem; min-width: 0; }
