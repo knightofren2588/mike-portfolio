@@ -6,7 +6,8 @@
 // scheduled messages stuck past the threshold). A quiet system is never called stale: time-based staleness is off.
 
 import { h, notice, fmtDateTime, fmtRelative, humanize, emptyState } from '../dom.js';
-import { getInsights } from '../utilities/insights.js';
+import { buildOperationsView, isPullConfiguredOff } from '../utilities/operations.js';
+import { sendingStatusCard, dataSourcesLine } from '../components/operations.js';
 import { block, healthCard } from '../components/dashboard.js';
 import { discoveryHealthCard } from '../components/discoveryHealth.js';
 import { activityLabel } from '../utilities/labels.js';
@@ -20,7 +21,7 @@ function thresholdText(minutes, onText) {
 export function render(container, ctx) {
   const snap = ctx.snap;
   const now = new Date();
-  const ins = getInsights(snap, { now: now });
+  const { ins, ops } = buildOperationsView({ snap: snap, discovery: ctx.opsDiscovery, sending: ctx.sending, now: now });
   const sh = ins.systemHealth;
   const th = ins.meta.thresholds;
 
@@ -44,8 +45,12 @@ export function render(container, ctx) {
     h('div', { class: 'cc-health-grid cc-health-grid-full' }, sh.systems.map((s) => healthCard(s, now, false))),
     { id: 'cc-st-automations' }));
 
+  container.appendChild(block('Sending status (database)',
+    h('div', { class: 'cc-health-grid cc-health-grid-full' }, sendingStatusCard(ctx.sending, now)),
+    { id: 'cc-st-sending' }));
+
   container.appendChild(block('Business discovery',
-    h('div', { class: 'cc-health-grid cc-health-grid-full' }, discoveryHealthCard(ctx.discoveryHealth, now)),
+    h('div', { class: 'cc-health-grid cc-health-grid-full' }, discoveryHealthCard(ctx.discoveryHealth, now, { pullOffConfigured: isPullConfiguredOff() })),
     { id: 'cc-st-discovery' }));
 
   container.appendChild(block('Rules in effect', h('ul', { class: 'cc-list' },
@@ -56,6 +61,8 @@ export function render(container, ctx) {
     h('li', { text: 'Time-based staleness of a quiet system: ' + thresholdText(th.evidenceStaleHours, (hrs) => 'warning after ' + hrs + ' hours') +
       '. Off until real production schedules exist.' }),
     h('li', { text: 'Failed messages are always an exception until resolved or removed.' }),
+    h('li', { text: 'Values typed into config.js (for example "the weekly pull is off") are labelled "configured, not verified". Only a database record is shown as verified.' }),
+    h('li', { text: 'Email "submitted" means handed to our outgoing mail server (SMTP). Delivery to the recipient is not recorded anywhere.' }),
     h('li', { text: 'The navigation badge counts only failed and stuck messages, never ordinary work.' })
   ), { id: 'cc-st-rules' }));
 
@@ -74,5 +81,6 @@ export function render(container, ctx) {
       : emptyState('No CRM activity recorded yet.'),
     { id: 'cc-st-activity' }));
 
+  container.appendChild(dataSourcesLine(ops, now));
   container.appendChild(h('p', { class: 'cc-muted', text: 'This page last loaded ' + fmtDateTime(snap.loadedAt) + '. Use Refresh in the top bar to re-read the database.' }));
 }

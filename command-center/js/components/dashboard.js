@@ -21,6 +21,7 @@ const SEVERITY = {
   failure: { label: 'Failure', badge: 'danger' },
   reply: { label: 'Reply', badge: 'ok' },
   waiting: { label: 'Waiting on you', badge: 'warn' },
+  warning: { label: 'Needs a look', badge: 'warn' },
   overdue: { label: 'Overdue', badge: 'overdue' },
   info: { label: 'Informational', badge: 'neutral' }
 };
@@ -62,6 +63,7 @@ export function nextActionsPanel(actions) {
 
 // ---------- needs attention ----------
 function itemDetail(kind, item, now) {
+  if (item.detail) return item.detail; // entries built by utilities/operations.js carry their own sentence
   const rel = item.at ? fmtRelative(item.at, now) : null;
   switch (kind) {
     case 'replies': {
