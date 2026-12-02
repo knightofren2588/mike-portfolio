@@ -186,8 +186,8 @@ test('Step 624 wiring: batch statistics are never taken from a heartbeat; health
   assert.match(api, /\.in\('kind', \['pull', 'research'\]\)/);
   assert.match(api, /export async function getDiscoveryHealth/);
   assert.match(router, /ctx\.discoveryHealth = await getDiscoveryHealth\(\)/);
-  assert.match(status, /discoveryHealthCard\(ctx\.discoveryHealth, now\)/);
-  assert.match(code('views/discovery.js'), /discoveryHealthCard\(d, new Date\(\)\)/);
+  assert.match(status, /discoveryHealthCard\(ctx\.discoveryHealth, now, \{ pullOffConfigured: isPullConfiguredOff\(\) \}\)/); // Step 801: the card is told when config.js says the weekly pull is off
+  assert.match(code('views/discovery.js'), /discoveryHealthCard\(d, new Date\(\), \{ pullOffConfigured: isPullConfiguredOff\(\) \}\)/);
   const hbCols = (/const DISCOVERY_HEARTBEAT_COLUMNS = \[([\s\S]*?)\]\.join/.exec(api) || [])[1] || '';
   assert.ok(hbCols.includes("'status'") && hbCols.includes("'error'") && hbCols.includes("'kind'"));
   for (const f of ['components/discoveryHealth.js', 'utilities/discoveryLink.js', 'utilities/discovery.js', 'views/status.js']) execFileSync(process.execPath, ['--check', JS_DIR + f], { stdio: 'pipe' });

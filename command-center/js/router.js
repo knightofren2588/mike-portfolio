@@ -8,7 +8,8 @@
 
 import { sb, startupError } from './supabaseClient.js';
 import * as auth from './auth.js';
-import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDiscoveryHealth, getProviderMessageIds } from './api.js';
+import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDiscoveryHealth, getProviderMessageIds, getOperationsDiscovery } from './api.js';
+import { getSendingStatus, clearSendingStatus } from './sendingStatus.js';
 import { h, clear, notice } from './dom.js';
 import { closeActiveModal } from './modal.js';
 import { endSession, onSessionEnd } from './utilities/session.js';
@@ -217,6 +218,15 @@ async function renderRoute() {
       if (token !== renderToken || !main || !shell) return;
     }
 
+    // Overview and System Status also show the Operations view: the discovery run records and the Gate 9 sending status. Two read-only,
+    // fail-soft reads (a problem in either is shown as "unavailable" on its tile and never blocks the page).
+    if (r.name === 'overview' || r.name === 'status') {
+      const both = await Promise.all([getOperationsDiscovery(), getSendingStatus()]);
+      ctx.opsDiscovery = both[0];
+      ctx.sending = both[1];
+      if (token !== renderToken || !main || !shell) return;
+    }
+
     // System Status also shows the discovery job health (heartbeat rows only; a problem there never blocks the page).
     if (r.name === 'status') {
       ctx.discoveryHealth = await getDiscoveryHealth();
@@ -293,6 +303,7 @@ async function reload() {
   if (!main || !shell) return;
   shell.setRefreshing(true);
   try {
+    clearSendingStatus(); // Refresh re-reads the sending status too
     await getSnapshot({ force: true });
   } catch (err) {
     if (shell) shell.setRefreshing(false);

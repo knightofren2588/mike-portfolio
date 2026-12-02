@@ -8,7 +8,7 @@
 // Columns are listed explicitly (never "*") and match the verified Stark Tech Sales schema.
 
 import { sb } from './supabaseClient.js';
-import { PAGE_SIZE, MAX_ROWS_PER_TABLE, SENDER_WORKFLOWS } from './config.js';
+import { PAGE_SIZE, MAX_ROWS_PER_TABLE, SENDER_WORKFLOWS, OPERATIONS_READ_TIMEOUT_MS } from './config.js';
 import { PROSPECT_STATUSES } from './utilities/labels.js';
 import { isMissingTable } from './utilities/findings.js';
 
@@ -175,11 +175,39 @@ async function selectDiscoveryHealth() {
   }
 }
 
+/**
+ * Operations view (Step 801): ONE small read of the discovery run records plus the few candidates that need a person or are mid-run.
+ * Select-only and fail-soft: any problem is reported as { available: false } and never blocks the page. It does not load the whole
+ * candidate list (the Discovery screen does that). Public business names only: no email or phone value exists in these tables.
+ */
+const OPS_CANDIDATE_COLUMNS = ['id', 'name', 'qualification', 'research_status', 'research_error', 'research_summary', 'research_claimed_at', 'researched_at', 'prospect_id', 'crm_status'].join(',');
+async function selectOperationsDiscovery() {
+  const readAt = new Date();
+  let timer = null;
+  try {
+    const work = (async () => {
+      const { data: runs, error: runError } = await sb.from('discovery_runs').select(DISCOVERY_HEARTBEAT_COLUMNS).in('kind', ['pull', 'research']).order('started_at', { ascending: false }).limit(60);
+      if (runError) throw toError('discovery_runs', runError);
+      const { data: cands, error: candError } = await sb.from('discovery_candidates').select(OPS_CANDIDATE_COLUMNS).eq('qualification', 'qualified').in('research_status', ['done', 'claimed']).limit(500);
+      if (candError) throw toError('discovery_candidates', candError);
+      return { available: true, heartbeats: runs || [], rows: cands || [], readAt: readAt.toISOString() };
+    })();
+    const timeout = new Promise((resolve) => { timer = setTimeout(() => resolve({ available: false, heartbeats: [], rows: [], timedOut: true, readAt: readAt.toISOString() }), OPERATIONS_READ_TIMEOUT_MS); });
+    return await Promise.race([work, timeout]);
+  } catch (err) {
+    if (err && err.authExpired) throw err;
+    return { available: false, heartbeats: [], rows: [], missing: isMissingTable(err && { code: err.code, message: err.message }), readAt: readAt.toISOString() };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 let cache = null;
 let inflight = null;
 let discoveryCache = null;
 let healthCache = null;
 let providerIdCache = null;
+let operationsCache = null;
 let generation = 0; // bumped by clearCache(): a load that was in flight when you signed out must not refill the cache
 
 export function clearCache() {
@@ -188,6 +216,7 @@ export function clearCache() {
   discoveryCache = null;
   healthCache = null;
   providerIdCache = null;
+  operationsCache = null;
   generation++;
 }
 
@@ -222,6 +251,15 @@ export async function getDiscovery(options) {
   return result;
 }
 
+/** Discovery run records + businesses awaiting a person, for the Operations view (read-only; cached until Refresh or sign-out; fail-soft). */
+export async function getOperationsDiscovery(options) {
+  if (operationsCache && !(options && options.force)) return operationsCache;
+  const startedInGeneration = generation;
+  const result = await selectOperationsDiscovery();
+  if (startedInGeneration === generation) operationsCache = result;
+  return result;
+}
+
 /** Discovery job health for System Status (read-only, cached until Refresh or sign-out; a problem here never blocks the page). */
 export async function getDiscoveryHealth(options) {
   if (healthCache && !(options && options.force)) return healthCache;
@@ -251,7 +289,7 @@ export async function getDiscoveryFindings(candidateId) {
 /** Load (or reuse) one read-only snapshot of the CRM. */
 export function getSnapshot(options) {
   const force = !!(options && options.force);
-  if (force) { discoveryCache = null; healthCache = null; providerIdCache = null; } // Refresh re-reads discovery data too
+  if (force) { discoveryCache = null; healthCache = null; providerIdCache = null; operationsCache = null; } // Refresh re-reads discovery data too
   if (cache && !force) return Promise.resolve(cache);
   if (inflight) return inflight;
 

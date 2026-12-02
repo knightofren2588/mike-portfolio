@@ -10,6 +10,7 @@ import { buildHash, pickEnum, pickText, hrefDiscovery, hrefProspect } from '../u
 import { fmtDate, fmtFull } from '../utilities/format.js';
 import { scorePill, emptyBlock, panel, stat } from '../components/ui.js';
 import { discoveryHealthCard } from '../components/discoveryHealth.js';
+import { isPullConfiguredOff } from '../utilities/operations.js';
 import { annotate } from '../utilities/discoveryLink.js';
 import { PROSPECT_PAGE_SIZE } from '../config.js';
 import {
@@ -63,7 +64,7 @@ export function render(container, ctx) {
   if (d.truncated) container.appendChild(notice('warn', 'Only the first ' + d.rows.length + ' businesses were loaded, so this list may be incomplete.'));
 
   if (!d.rows.length) {   // installed, nothing staged yet (the schedule is off until it is switched on on purpose)
-    container.appendChild(h('div', { class: 'cc-health-grid' }, discoveryHealthCard(d, new Date())));
+    container.appendChild(h('div', { class: 'cc-health-grid' }, discoveryHealthCard(d, new Date(), { pullOffConfigured: isPullConfiguredOff() })));
     container.appendChild(emptyBlock('Discovery is installed and empty.', 'No businesses have been staged yet. The weekly pull fills this page, and until that schedule is switched on (a separate step) it stays empty. Nothing is wrong.'));
     return;
   }
@@ -90,7 +91,7 @@ export function render(container, ctx) {
     stat('Rejected by the rules', sum.rejected === null ? 'not recorded' : String(sum.rejected)),
     stat('Last discovery run', sum.run && sum.run.startedAt ? fmtDate(sum.run.startedAt, new Date()) + ' · ' + runText : runText)
   ));
-  container.appendChild(h('div', { class: 'cc-health-grid' }, discoveryHealthCard(d, new Date())));
+  container.appendChild(h('div', { class: 'cc-health-grid' }, discoveryHealthCard(d, new Date(), { pullOffConfigured: isPullConfiguredOff() })));
 
   // ----- outreach-ready: the only place a draft is waiting for you -----
   const ready = sortCandidates(rows.filter((c) => c.phase === 'outreach_ready'), 'score').slice(0, 8);

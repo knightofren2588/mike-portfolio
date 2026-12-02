@@ -554,6 +554,7 @@ body.cc-modal-open { overflow: hidden; }
 .cc-sev-waiting, .cc-att-waiting { --sev: var(--gold); }
 .cc-sev-overdue, .cc-att-overdue { --sev: var(--overdue); }
 .cc-sev-info, .cc-att-info { --sev: var(--muted); }
+.cc-sev-warning, .cc-att-warning { --sev: var(--warn); }
 .cc-next-rank {
   display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto; width: 1.7rem; height: 1.7rem; border-radius: 999px;
   background: var(--panel-2); color: var(--accent); font-weight: 700; font-size: 0.85rem;
@@ -642,8 +643,27 @@ p.cc-hcard-exception { margin: 0.2rem 0; color: #ffd0d8; overflow-wrap: anywhere
 .cc-status-summary { margin: 0 0 1rem; padding: 0.7rem 0.9rem; border: 1px solid var(--ok); border-radius: 8px; overflow-wrap: anywhere; }
 .cc-status-summary.is-exception { border-color: var(--danger); color: #ffd0d8; }
 
+/* business engine tiles (Step 801) */
+.cc-eng-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 0.8rem; margin-top: 0.5rem; }
+.cc-eng { background: var(--panel); border: 1px solid var(--border); border-left: 4px solid var(--border); border-radius: var(--radius); padding: 0.85rem 1rem; min-width: 0; }
+.cc-eng-live { border-left-color: var(--ok); }
+.cc-eng-enabled { border-left-color: var(--accent); }
+.cc-eng-stale, .cc-eng-unavailable { border-left-color: var(--warn); }
+.cc-eng-failing { border-left-color: var(--danger); }
+.cc-eng-disabled, .cc-eng-no_record, .cc-eng-not_monitored { border-left-color: var(--muted); }
+.cc-eng-head { display: flex; flex-wrap: wrap; align-items: flex-start; justify-content: space-between; gap: 0.5rem; }
+.cc-eng-headline { margin: 0.35rem 0 0; font-weight: 600; overflow-wrap: anywhere; }
+.cc-eng-basis, .cc-eng-note { margin: 0.25rem 0 0; font-size: 0.82rem; overflow-wrap: anywhere; }
+.cc-eng-facts { margin-top: 0.5rem; grid-template-columns: 1fr; gap: 0; }
+.cc-eng-facts dt { margin-top: 0.4rem; }
+.cc-eng-alert { margin: 0.35rem 0 0; font-size: 0.88rem; color: #ffd0d8; border-left: 2px solid var(--warn); padding-left: 0.6rem; overflow-wrap: anywhere; }
+.cc-eng-link { margin: 0.5rem 0 0; font-size: 0.88rem; }
+.cc-eng-sources p { margin: 0.4rem 0 0; font-size: 0.82rem; overflow-wrap: anywhere; }
+
 @media (max-width: 960px) {
   .cc-block { margin: 1.25rem 0; }
+  .cc-eng-grid { grid-template-columns: 1fr; }
+  .cc-eng-link a { display: inline-flex; align-items: center; min-height: 44px; }
   .cc-next, .cc-att-grid, .cc-up-grid, .cc-health-grid, .cc-health-grid-full, .cc-phases { grid-template-columns: 1fr; }
   .cc-att-link { min-height: 44px; justify-content: center; }
   .cc-att-sub, .cc-att-more, .cc-block-link { display: inline-flex; align-items: center; min-height: 44px; }

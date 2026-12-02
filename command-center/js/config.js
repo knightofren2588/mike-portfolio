@@ -73,7 +73,8 @@ export const ATTENTION = {
   evidenceStaleHours: null,
 
   // Ranked next actions and the order of the Needs Attention cards (highest priority first).
-  nextActionOrder: ['replies', 'failed', 'stuck', 'drafts', 'overdue', 'review', 'waiting'],
+  // 'stale_send', 'verify' and 'research' come from the Operations layer (utilities/operations.js).
+  nextActionOrder: ['replies', 'failed', 'stuck', 'stale_send', 'drafts', 'verify', 'overdue', 'review', 'research', 'config', 'waiting'],
   nextActionCount: 3,
 
   listLimit: 5,            // items shown per list on the dashboards
@@ -108,6 +109,23 @@ export const AUTOMATION_SYSTEMS = [
     evidenceActivityTypes: []
   }
 ];
+
+// =====================================================================================================
+// Operations view (Step 801): settings that YOU keep by hand because the browser cannot read them
+// =====================================================================================================
+// CONFIGURED is not VERIFIED. Everything in this block is information typed into this file. Command Center cannot read GitHub
+// repository variables or n8n, so it can NOT confirm any of it, and every screen labels it "configured in config.js, not
+// verified". A database record (a run heartbeat, the Gate 9 sending switch) is the only thing shown as verified.
+//
+//   weeklyPull.enabled  false = you have left DISCOVERY_PULL_ENABLED unset in GitHub on purpose (Stage 1).
+//                       Set it to true (or delete the entry) in the same change that you switch the pull on.
+//   weeklyPull.setOn    the date you last checked this setting, shown next to it.
+export const CONFIGURED_SETTINGS = Object.freeze({
+  weeklyPull: Object.freeze({ enabled: false, setOn: '2026-12-02', note: 'DISCOVERY_PULL_ENABLED is left unset on purpose during Stage 1.' })
+});
+
+// How long a database read for the Operations view may take before it is reported as unavailable (never blocks the page).
+export const OPERATIONS_READ_TIMEOUT_MS = 15 * 1000;
 
 // =====================================================================================================
 // Phase 4A: Stark AI (read-only AI copilot)

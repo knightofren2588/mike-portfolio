@@ -16,22 +16,30 @@ function lastLine(label, k, now) {
   return [label, 'last success ' + ok + ' · ' + latest + (k.failuresSinceOk ? ' · ' + k.failuresSinceOk + ' failed since' : '')];
 }
 
-/** @param data { available, heartbeats, rows } from getDiscovery() or getDiscoveryHealth() */
-export function discoveryHealthCard(data, now) {
+/**
+ * @param data { available, heartbeats, rows } from getDiscovery() or getDiscoveryHealth()
+ * @param options { pullOffConfigured } true when config.js says the weekly pull is switched off on purpose (Step 801). The pull is then
+ *        shown as "off (configured, not verified)" and is not judged stale. Research is always judged.
+ */
+export function discoveryHealthCard(data, now, options) {
+  const pullOff = !!(options && options.pullOffConfigured === true);
   const at = now || new Date();
   if (!data || !data.available) {
     return h('article', { class: 'cc-hcard cc-hcard-info' },
       h('header', { class: 'cc-hcard-head' }, h('h3', { class: 'cc-h3', text: 'Business discovery' }), h('span', { class: 'cc-badges' }, badge(data && data.missing ? 'Not installed' : 'Unavailable', 'neutral'))),
       h('p', { class: 'cc-muted cc-hcard-line', text: data && data.missing ? 'The discovery tables (migration 33) are not in this database yet. Nothing is wrong; the rest of the Command Center is unaffected.' : 'Discovery data could not be read. This session may not be an allowlisted admin, or the database could not be reached. Try Refresh.' }));
   }
-  const hl = healthOf(data.heartbeats || [], data.rows || [], at);
+  const hl = healthOf(data.heartbeats || [], data.rows || [], at, { skipPull: pullOff });
   const b = BADGE[hl.status];
-  const lines = [lastLine('Weekly pull', hl.pull, at), lastLine('Daily research', hl.research, at)];
+  const pullLine = pullOff
+    ? ['Weekly pull', 'Off (configured in config.js, not verified)' + (hl.pull.last ? ' · last recorded pull ' + fmtRelative(hl.pull.last.started_at, at) : ' · none recorded')]
+    : lastLine('Weekly pull', hl.pull, at);
+  const lines = [pullLine, lastLine('Daily research', hl.research, at)];
   const body = [
     h('header', { class: 'cc-hcard-head' }, h('h3', { class: 'cc-h3', text: 'Business discovery' }), h('span', { class: 'cc-badges' }, badge(b[0], b[1]))),
     hl.status === 'not_started'
       ? h('p', { class: 'cc-muted cc-hcard-line', text: 'The scheduled jobs have not run yet. Until they do, this is expected and nothing is wrong.' })
-      : h('p', { class: 'cc-muted cc-hcard-line', text: 'From the run records the scheduled jobs write to the database. Amber when the last good pull is over ' + HEALTH_LIMITS.maxPullAgeDays + ' days old or the last good research run over ' + HEALTH_LIMITS.maxResearchAgeHours + ' hours old. Red after ' + HEALTH_LIMITS.maxConsecutiveFailures + ' failed runs in a row.' }),
+      : h('p', { class: 'cc-muted cc-hcard-line', text: 'From the run records the scheduled jobs write to the database. Amber when ' + (pullOff ? '' : 'the last good pull is over ' + HEALTH_LIMITS.maxPullAgeDays + ' days old or ') + 'the last good research run over ' + HEALTH_LIMITS.maxResearchAgeHours + ' hours old. Red after ' + HEALTH_LIMITS.maxConsecutiveFailures + ' failed runs in a row.' }),
     h('dl', { class: 'cc-facts' }, lines.flatMap(([k, v]) => [h('dt', { text: k }), h('dd', { text: v })]))
   ];
   if (hl.problems.length) body.push(h('div', { class: 'cc-hcard-exceptions' }, h('h4', { class: 'cc-h4', text: 'Attention' }), hl.problems.map((p) => h('p', { class: 'cc-hcard-exception', text: p }))));

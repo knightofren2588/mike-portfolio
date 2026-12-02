@@ -1,18 +1,20 @@
-// Overview: an operations dashboard. It answers, in this order:
+// Overview: the business operating screen. It answers, in this order:
 //   what needs me / what should I do next / what is overdue and waiting / what is stuck or failed /
 //   what is the opportunity / where do prospects sit / what just happened / what do the automations' records show.
 //
-// Everything comes from utilities/insights.js (one derivation, shared with System Status and the future Stark AI).
+// Everything comes from utilities/insights.js (one derivation, shared with System Status and the future Stark AI), plus the
+// Operations layer (utilities/operations.js) that adds the five engine tiles and the discovery / sending attention entries.
 // READ-ONLY. Wording stays honest: "last database evidence", "backlog", "according to Command Center configuration".
 // Nothing here claims an n8n workflow is live, running or healthy.
 //
 // Desktop is dense; at <= 960px the same markup recomposes (one column, items behind "Show items" buttons).
 
 import { h, notice, fmtRelative, fmtDateTime } from '../dom.js';
-import { getInsights } from '../utilities/insights.js';
+import { buildOperationsView } from '../utilities/operations.js';
+import { engineStrip, dataSourcesLine } from '../components/operations.js';
 import { emptyBlock } from '../components/ui.js';
 import {
-  block, nextActionsPanel, attentionCard, statTile, moneyRange, stageDistribution, upcomingGroup, activityList, healthCard, fmtDuration
+  block, nextActionsPanel, attentionCard, statTile, moneyRange, stageDistribution, upcomingGroup, activityList, fmtDuration
 } from '../components/dashboard.js';
 import { fmtDate } from '../utilities/format.js';
 
@@ -25,7 +27,7 @@ function plural(n, one, many) {
 export function render(container, ctx) {
   const snap = ctx.snap;
   const now = new Date();
-  const ins = getInsights(snap, { now: now });
+  const { ins, ops } = buildOperationsView({ snap: snap, discovery: ctx.opsDiscovery, sending: ctx.sending, now: now });
   const ps = ins.pipelineSummary;
 
   container.appendChild(h('h1', { class: 'cc-h1', text: 'Overview' }));
@@ -59,13 +61,20 @@ export function render(container, ctx) {
   }
 
   // ---- 2. needs attention ----
-  container.appendChild(block('Needs attention',
+  container.appendChild(block('Needs my attention',
     ins.needsAttention.length
       ? h('div', { class: 'cc-att-grid' }, ins.needsAttention.map((e) => attentionCard(e, now)))
-      : emptyBlock('Nothing is waiting on you.', 'No replies, failures, drafts, overdue follow-ups or reviews right now.'),
+      : emptyBlock('Nothing is waiting on you.', 'No replies, failures, drafts, businesses to verify, overdue follow-ups or reviews right now.'),
     { id: 'cc-ov-attention' }));
 
-  // ---- 3. sales snapshot ----
+  // ---- 3. business engine: where each part of the business machinery stands, and how we know ----
+  container.appendChild(block('Business engine', h('div', {},
+    h('p', { class: 'cc-muted', text: 'Each tile says where its state comes from. A database record is verified; a value from config.js is only configured; history alone never proves something is running now.' }),
+    engineStrip(ops, now),
+    dataSourcesLine(ops, now)
+  ), { id: 'cc-ov-engine', link: { href: '#/status', label: 'System status' } }));
+
+  // ---- 4. sales snapshot ----
   const a = ps.active;
   container.appendChild(block('Sales snapshot', h('div', {},
     h('div', { class: 'cc-sales-grid' },
@@ -81,7 +90,7 @@ export function render(container, ctx) {
     stageDistribution(ps.phases)
   ), { id: 'cc-ov-sales', link: { href: '#/pipeline', label: 'Open pipeline' } }));
 
-  // ---- 4. upcoming ----
+  // ---- 5. upcoming ----
   const up = ins.upcoming;
   container.appendChild(block('Upcoming', h('div', { class: 'cc-up-grid' },
     upcomingGroup('overdue', 'Overdue follow-ups', up.overdueFollowups, 'No overdue follow-ups.',
@@ -94,15 +103,9 @@ export function render(container, ctx) {
       (i) => i.statusLabel + ' · ' + fmtRelative(i.at, now), '#/prospects', false)
   ), { id: 'cc-ov-upcoming' }));
 
-  // ---- 5. recent activity ----
+  // ---- 6. recent activity ----
   container.appendChild(block('Recent activity', h('div', {},
     activityList(ins.recentActivity.items, now),
     h('p', { class: 'cc-act-all' }, h('a', { href: '#/activity', text: 'See all activity' + (ins.recentActivity.total ? ' (' + ins.recentActivity.total + ')' : '') }))
   ), { id: 'cc-ov-activity' }));
-
-  // ---- 6. system health (database evidence, not live telemetry) ----
-  container.appendChild(block('System health', h('div', {},
-    h('p', { class: 'cc-muted', text: 'Inferred from database evidence and Command Center configuration. This is not live n8n telemetry.' }),
-    h('div', { class: 'cc-health-grid' }, ins.systemHealth.systems.map((s) => healthCard(s, now, true)))
-  ), { id: 'cc-ov-health', link: { href: '#/status', label: 'System status' } }));
 }

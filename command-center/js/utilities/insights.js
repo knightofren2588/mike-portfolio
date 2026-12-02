@@ -255,14 +255,27 @@ export function buildInsights(snap, options) {
     n(reviewItems) + ' ' + plural(n(reviewItems), 'prospect needs', 'prospects need') + ' review',
     reviewItems, buildHash(['prospects'], { status: 'needs_review' }), 'Prospect status is "needs_review". Waiting on you.');
   if (n(waitingItems)) {
-    const expected = waitingItems.every((i) => i.senderState !== 'ready');
+    // Step 801: when the database sending switch was READ (opts.ops.sendingState), it replaces the hand-set config flag as the
+    // explanation. 'unknown' or no reading falls back to the old, clearly-labelled configuration wording.
+    const sendingState = opts.ops && opts.ops.sendingState ? opts.ops.sendingState : null;
+    let expected = waitingItems.every((i) => i.senderState !== 'ready');
+    let note = expected ? 'Expected to wait: according to Command Center configuration, the sender for these messages is not marked as published.' : null;
+    if (sendingState === 'off') {
+      expected = true;
+      note = 'Expected to wait: sending is switched off in the database (read just now), so nothing will send until you switch it on.';
+    } else if (sendingState === 'on') {
+      expected = false;
+      note = 'Sending is switched on in the database. Whether the n8n sender is running and will pick these up is not monitored here.';
+    }
     candidates.waiting = entry('waiting', 'info',
       n(waitingItems) + ' approved ' + plural(n(waitingItems), 'message', 'messages') + ' waiting to send',
       waitingItems, queueSection('waiting'),
       'Message status is "approved" and not yet sent.' ,
-      { expectedToWait: expected,
-        note: expected ? 'Expected to wait: according to Command Center configuration, the sender for these messages is not marked as published.' : null });
+      { expectedToWait: expected, note: note });
   }
+  // Step 801: attention entries built by utilities/operations.js (discovery, sending, configuration). They are plain, JSON-safe
+  // entries in the same shape as the ones above; they join the same ranking so there is ONE list and ONE set of next actions.
+  ((opts.ops && opts.ops.extraAttention) || []).forEach((x) => { if (x && x.kind && x.count > 0 && !candidates[x.kind]) candidates[x.kind] = x; });
   const order = (A.nextActionOrder || []).slice();
   Object.keys(candidates).forEach((k) => { if (order.indexOf(k) === -1) order.push(k); });
   const needsAttention = order.filter((k) => candidates[k]).map((k) => candidates[k]);
@@ -284,7 +297,8 @@ export function buildInsights(snap, options) {
       case 'drafts': return 'Approve ' + e.count + ' outreach ' + plural(e.count, 'draft', 'drafts');
       case 'overdue': return e.count === 1 ? 'Follow up with ' + first.label : 'Follow up on ' + e.count + ' overdue prospects';
       case 'review': return 'Review ' + e.count + ' ' + plural(e.count, 'prospect', 'prospects');
-      default: return e.count + ' approved ' + plural(e.count, 'message', 'messages') + ' waiting to send';
+      default:
+        if (e.actionLabel) return e.actionLabel; return e.count + ' approved ' + plural(e.count, 'message', 'messages') + ' waiting to send';
     }
   };
   const nextActions = needsAttention.slice(0, A.nextActionCount > 0 ? A.nextActionCount : 3).map((e, i) => ({

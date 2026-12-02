@@ -309,17 +309,20 @@ function kindHealth(runs, kind) {
  * @param rows  loaded candidates (for the stuck-claim count), or []
  * @returns { status: 'not_started'|'green'|'amber'|'red', label, problems[], pull, research }
  */
-export function healthOf(runs, rows, now) {
+export function healthOf(runs, rows, now, options) {
   const at = now instanceof Date ? now : new Date();
   const pull = kindHealth(runs, 'pull'), research = kindHealth(runs, 'research');
-  if (!pull.last && !research.last) return { status: 'not_started', label: 'Not started', problems: [], pull, research };
+  // Step 801: options.skipPull = the weekly pull is switched off on purpose (configured in config.js). Its age and failures are then
+  // not judged, exactly like the backend watchdog's `--pull skip`. Research is always judged. The pull's records are still returned.
+  const skipPull = !!(options && options.skipPull === true);
+  if (!research.last && (skipPull || !pull.last)) return { status: 'not_started', label: 'Not started', problems: [], pull, research };
   const problems = [];
   let red = false;
   const L = HEALTH_LIMITS;
-  if (pull.failuresSinceOk >= L.maxConsecutiveFailures) { red = true; problems.push('Weekly pull: ' + pull.failuresSinceOk + ' failed runs in a row.'); }
+  if (!skipPull && pull.failuresSinceOk >= L.maxConsecutiveFailures) { red = true; problems.push('Weekly pull: ' + pull.failuresSinceOk + ' failed runs in a row.'); }
   if (research.failuresSinceOk >= L.maxConsecutiveFailures) { red = true; problems.push('Research: ' + research.failuresSinceOk + ' failed runs in a row.'); }
   const pa = ageHours(pull.lastOk && pull.lastOk.started_at, at), ra = ageHours(research.lastOk && research.lastOk.started_at, at);
-  if (pull.last && (pa === null || pa > L.maxPullAgeDays * 24)) problems.push('Weekly pull: no successful run ' + (pa === null ? 'recorded' : 'for ' + Math.floor(pa / 24) + ' days') + '.');
+  if (!skipPull && pull.last && (pa === null || pa > L.maxPullAgeDays * 24)) problems.push('Weekly pull: no successful run ' + (pa === null ? 'recorded' : 'for ' + Math.floor(pa / 24) + ' days') + '.');
   if (research.last && (ra === null || ra > L.maxResearchAgeHours)) problems.push('Research: no successful run ' + (ra === null ? 'recorded' : 'for ' + Math.floor(ra) + ' hours') + '.');
   const stuck = (rows || []).filter((c) => c.research_status === 'claimed' && c.research_claimed_at && ageHours(c.research_claimed_at, at) > 0.5).length;
   const status = red ? 'red' : problems.length ? 'amber' : 'green';
