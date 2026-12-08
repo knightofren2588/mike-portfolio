@@ -1,8 +1,8 @@
 // Discovery: businesses found in a public directory, ranked and staged by the research engine (Step 620).
 // Filter state lives in the URL (#/discovery?region=ross-chillicothe&stage=awaiting_verification), like Prospects.
 //
-// READ-ONLY. These are NOT prospects and NOT human-verified. Nothing on this screen verifies, approves, contacts or stores anything;
-// a business becomes a prospect only when you run the existing intake step after checking it yourself.
+// This LIST is read-only. These are NOT prospects and NOT human-verified. Verification, the first message and "not a fit" are the forms on each
+// business's own page (views/discoveryReview.js); a business becomes a prospect only when you verify it after checking it yourself.
 // Every value is database text placed on the page with textContent only. The URL is untrusted: each parameter is allowlisted.
 
 import { h, clear, notice, badge } from '../dom.js';
@@ -49,8 +49,8 @@ export function render(container, ctx) {
   container.appendChild(h('h1', { class: 'cc-h1', text: 'Discovery' }));
   container.appendChild(notice('info',
     'Businesses found in a public directory (Overture Maps) and checked against your CRM. Discovered and Researched businesses are NOT prospects and NOT verified. ' +
-    'Research here reads at most 3 public pages per site. Nothing on this screen verifies, approves, contacts or stores anything: ' +
-    'a business becomes a prospect only when you run intake after checking it yourself.'));
+    'Research here reads at most 3 public pages per site. Open a business to verify it yourself, write its first message, or mark it not a fit: ' +
+    'a business becomes a prospect only when YOU verify it. Nothing here approves, contacts or sends anything; drafts wait in the Approval Queue.'));
 
   if (!d || !d.available) {
     container.appendChild(emptyBlock(
@@ -99,13 +99,13 @@ export function render(container, ctx) {
     ? h('div', {},
       h('p', { class: 'cc-muted', text: 'You verified these, a contact channel is documented, and a first message is waiting for YOUR review in the Approval Queue. Nothing is approved or sent, and a published contact method is never treated as consent.' }),
       h('ul', { class: 'cc-list' }, ready.map((c) => h('li', {}, h('a', { class: 'cc-link-strong', href: hrefDiscovery(c.id), text: c.name }), ' ', h('span', { class: 'cc-muted', text: [c.city, contactOf(c).label].filter(Boolean).join(' · ') }), ' ', h('a', { class: 'cc-link', href: hrefProspect(c.prospect_id), text: 'Prospect →' })))))
-    : h('p', { class: 'cc-muted', text: 'None yet. A business gets here after you verify it, run intake, and a first draft exists.' })));
+    : h('p', { class: 'cc-muted', text: 'None yet. A business gets here after you verify it and a first draft exists.' })));
 
   // ----- awaiting verification (the thing to act on) -----
   const awaiting = sortCandidates(rows.filter(isAwaitingVerification), 'score').slice(0, 8);
   container.appendChild(panel('Researched, awaiting your verification (' + sum.stages.awaiting_verification + ')', awaiting.length
     ? h('div', {},
-      h('p', { class: 'cc-muted', text: 'Public-website research is finished for these. Check each business yourself (own site, address, a public contact address), then run intake. Until you do, nothing about them is verified.' }),
+      h('p', { class: 'cc-muted', text: 'Public-website research is finished for these. Check each business yourself (own site, address, a public contact address), then verify it on its page. Until you do, nothing about them is verified.' }),
       h('ul', { class: 'cc-list' }, awaiting.map((c) => h('li', {}, h('a', { class: 'cc-link-strong', href: hrefDiscovery(c.id), text: c.name }), ' ', h('span', { class: 'cc-muted', text: [c.city, regionLabel(c.region_label)].filter(Boolean).join(' · ') })))))
     : h('p', { class: 'cc-muted', text: 'None yet. Research runs automatically on shortlisted businesses once the scheduled job is turned on, or on businesses you queue.' })));
 

@@ -45,7 +45,7 @@ test('filters, search and sort', () => {
 test('the summary counts steps, shortlisted and the run\'s rejected total', () => {
   const s = D.summarize(rows, { overture_release: '2026-10-21.0', rules_version: '620.1', executor: 'local', stats: { rejected: 1247, records_scanned_in_region_boxes: 213653, rejected_by_reason: { national_brand_domain: 215 } } });
   assert.equal(s.qualified, 6); assert.equal(s.shortlisted, 2); assert.equal(s.rejected, 1247); assert.equal(s.scanned, 213653);
-  assert.deepEqual(s.stages, { awaiting_verification: 1, ready_for_research: 1, researching: 1, research_failed: 1, in_crm: 1, blocked: 1 });
+  assert.deepEqual(s.stages, { awaiting_verification: 1, ready_for_research: 1, researching: 1, research_failed: 1, in_crm: 1, dismissed: 0, blocked: 1 });
   assert.equal(D.summarize([], null).rejected, null, 'an unknown rejected count is "not recorded", not 0');
 });
 
@@ -75,7 +75,10 @@ test('READ-ONLY: the discovery code has no writes, no RPC, no HTML sinks, no ext
   const api = read('api.js');
   assert.deepEqual([...api.matchAll(/\.(insert|update|upsert|delete)\(/g)], [], 'api.js has no write calls');
   assert.deepEqual([...api.matchAll(/\.rpc\(/g)], [], 'api.js has no rpc calls');
-  assert.match(api, /selectAll\('discovery_candidates', DISCOVERY_COLUMNS, 'score', \(q\) => q\.eq\('qualification', 'qualified'\)\)/);
+  // Step 854: the list also reads the two "not a fit" columns when migration 55 exists, and falls back to the old column list (42703) when it does not
+  assert.match(api, /const narrowQualified = \(q\) => q\.eq\('qualification', 'qualified'\);/);
+  assert.match(api, /selectAll\('discovery_candidates', DISCOVERY_COLUMNS \+ ',' \+ DISCOVERY_REVIEW_COLUMNS, 'score', narrowQualified\)/);
+  assert.match(api, /err\.code === '42703'\) result = await selectAll\('discovery_candidates', DISCOVERY_COLUMNS, 'score', narrowQualified\)/);
   const cols = (/const DISCOVERY_COLUMNS = \[([\s\S]*?)\]\.join/.exec(api) || [])[1] || '';
   assert.ok(cols.includes("'has_email'") && cols.includes("'has_phone'"));
   assert.ok(!/contact_email|'email'|'phone'|contact_phone/.test(cols), 'no email or phone VALUE is ever requested');
@@ -84,7 +87,8 @@ test('READ-ONLY: the discovery code has no writes, no RPC, no HTML sinks, no ext
   assert.equal((actions.match(/\bcallRpc\(\s*'/g) || []).length, 3, 'exactly three call sites');
 });
 
-test('the Discovery screen never offers to verify, approve, contact or send', () => {
+// Step 854: these two screens stay write-free. The verify / first-message / not-a-fit forms live in views/discoveryReview.js (tests/review.test.mjs).
+test('the Discovery list and detail screens themselves never offer to verify, approve, contact or send', () => {
   const text = code('views/discovery.js') + code('views/discoveryDetail.js');
   assert.ok(!/type: 'button'[^)]*text: '(Verify|Approve|Send|Contact|Add to CRM)/i.test(text));
   assert.ok(!/\bhuman_verified\b|approved_to_contact\s*[:=]\s*true|\.upsert|createProspect/.test(text));

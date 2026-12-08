@@ -8,14 +8,15 @@
 // Wording rule: category-based service ideas are always "hypotheses". Only findings that carry evidence from a captured public
 // page (confirmed / potential / unknown) are "findings".
 
-export const STAGES = ['awaiting_verification', 'ready_for_research', 'researching', 'research_failed', 'in_crm', 'blocked'];
+export const STAGES = ['awaiting_verification', 'ready_for_research', 'researching', 'research_failed', 'in_crm', 'dismissed', 'blocked'];
 
 export const STAGE_TEXT = {
-  awaiting_verification: { label: 'Awaiting your verification', kind: 'warn', help: 'Public-website research is done. Check the business yourself, then run intake. Nothing has been verified, approved or contacted.' },
+  awaiting_verification: { label: 'Awaiting your verification', kind: 'warn', help: 'Public-website research is done. Check the business yourself, then verify it on its page. Nothing has been verified, approved or contacted.' },
   ready_for_research: { label: 'Ready for research', kind: 'info', help: 'Discovered and checked against the CRM. Passive public-website research has not run yet.' },
   researching: { label: 'Research queued', kind: 'info', help: 'Research is queued or running. At most 3 public pages are read.' },
   research_failed: { label: 'Research did not finish', kind: 'neutral', help: 'The site could not be read, or it was not this business\'s own website (robots.txt, redirect, an error, the retry limit or a website identity mismatch). Nothing was concluded.' },
   in_crm: { label: 'Already in CRM', kind: 'ok', help: 'A prospect with this Overture id or website already exists. See the prospect record.' },
+  dismissed: { label: 'Not a fit (dismissed)', kind: 'neutral', help: 'You took this business off the list. Nothing was deleted; open it to restore it.' },
   blocked: { label: 'Blocked', kind: 'danger', help: 'Possible duplicate or suppressed. It is not researched and not recommended.' }
 };
 
@@ -101,6 +102,7 @@ export function researchBadgeOf(c) {
 export function stageOf(c) {
   if (!c) return 'blocked';
   if (c.prospect_id || c.crm_status === 'in_crm') return 'in_crm';
+  if (c.dismissed_at) return 'dismissed';   // Step 854: a business you marked "not a fit" leaves the to-verify list
   if (c.crm_status === 'suppressed' || c.crm_status === 'possible_duplicate') return 'blocked';
   if (identityOf(c).state === 'untrusted') return 'research_failed';   // Step 650: a website that is not the business's own is never "researched"
   if (c.research_status === 'done') return 'awaiting_verification';
