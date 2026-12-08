@@ -296,7 +296,9 @@ const localToday = () => { const d = new Date(); return d.getFullYear() + '-' + 
 export function openManualContactDialog(p, ctx) {
   const kind = nextManualStep(p);
   const state = { reloadOnClose: false };
-  const date = h('input', { id: 'cc-m-date', type: 'date', max: localToday(), min: '2025-01-01' });
+  // Only attributes on the dom.js allow-list may be used ("min" is not on it; "max" is). The lower bound (2025-01-01) is enforced by
+  // validateManualContact(), which also gates the Record button, so the field does not need a "min" attribute.
+  const date = h('input', { id: 'cc-m-date', type: 'date', max: localToday() });
   date.value = localToday();
   const note = h('textarea', { id: 'cc-m-note', rows: '3', maxlength: String(REASON_MAX) });
   const problems = h('p', { class: 'cc-muted cc-counter' });
