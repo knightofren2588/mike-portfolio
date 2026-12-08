@@ -1,9 +1,9 @@
 // One discovered business: source evidence, duplicate / suppression status, research, and the recommended technology opportunities.
 //
-// READ-ONLY. The screen keeps two things strictly apart:
+// The research on this screen is READ-ONLY. The decisions (verify, first message, not a fit) are the forms in discoveryReview.js. The screen keeps two things strictly apart:
 //   * HYPOTHESES   ideas derived from the business CATEGORY only. Unverified. Never presented as a finding.
 //   * FINDINGS     observations from a captured public page, each with its source, snippet, date and confidence (confirmed / potential / unknown).
-// A candidate is not a prospect and is not human-verified. Nothing here verifies, approves, contacts or stores anything.
+// A candidate is not a prospect and is not human-verified until YOU verify it with the form. Nothing here approves, contacts or sends anything.
 // All text is placed on the page with textContent only (through h()); web-page evidence is shown as plain text, never as a link.
 
 import { h, badge, notice, factList, fmtDateTime, emptyState } from '../dom.js';
@@ -11,6 +11,7 @@ import { hrefDiscovery, hrefProspect, hrefQueue } from '../utilities/query.js';
 import { linkFor } from '../utilities/discoveryLink.js';
 import { panel, emptyBlock } from '../components/ui.js';
 import { findingsPanels } from '../components/findingsPanel.js';
+import { reviewPanels } from './discoveryReview.js';
 import { recommendation, latestRun, countByStatus } from '../utilities/findings.js';
 import {
   STAGE_TEXT, CRM_TEXT, RESEARCH_TEXT, PHASE_TEXT, CONTACT_NOT_CONSENT, contactOf, identityOf, researchBadgeOf, outreachChecks, phaseOf, stageOf, regionLabel, groupLabel, hypothesesOf, missingOf, researchFacts, scoreLines
@@ -53,10 +54,11 @@ export function render(container, ctx) {
     ['Duplicate and suppression check', crm.label + (c.crm_reason ? ' (' + c.crm_reason.replace(/_/g, ' ') + ')' : '') + (c.crm_checked_at ? ' · checked ' + fmtDateTime(c.crm_checked_at) : '')],
     ['Research', rs.label + (c.research_attempts ? ' · attempts: ' + c.research_attempts : '') + (c.researched_at ? ' · finished ' + fmtDateTime(c.researched_at) : '')],
     ['Last research problem', c.research_error ? c.research_error.replace(/[_:]/g, ' ') : '—'],
-    ['Human verification', phase === 'verified' || phase === 'outreach_ready' ? 'Recorded by intake (the prospect record carries the marker). The Command Center cannot set it.' : c.prospect_id ? 'A prospect record exists, but it does not carry the verification marker that intake writes.' : 'Not done. Only you can do this, by running intake after checking the business.']
+    ['Human verification', phase === 'verified' || phase === 'outreach_ready' ? 'Recorded by intake (the prospect record carries the marker).' : c.prospect_id ? 'A prospect record exists, but it does not carry the verification marker that intake writes.' : 'Not done. Only you can do this: check the business yourself, then use "Verify this business" below.']
   ];
   const standingBody = h('div', {}, factList(standing), c.prospect_id ? h('p', {}, h('a', { class: 'cc-link-strong', href: hrefProspect(c.prospect_id), text: 'Open the prospect record →' })) : null);
   container.appendChild(panel('Where this stands', standingBody));
+  reviewPanels(c, ctx, { link, phase, identity: idn, findings, contact }).forEach((p) => container.appendChild(p));
 
   // ----- outreach readiness: every check, passed or not -----
   container.appendChild(panel('Outreach readiness', h('div', {},
@@ -140,11 +142,11 @@ export function render(container, ctx) {
 
   // ----- what a human still has to do -----
   const missing = missingOf(c);
-  if (phase !== 'verified' && phase !== 'outreach_ready') container.appendChild(panel('What you still need to do', h('div', {},
+  if (phase !== 'verified' && phase !== 'outreach_ready' && !c.dismissed_at) container.appendChild(panel('What you still need to do', h('div', {},
     h('ol', { class: 'cc-list' },
       h('li', { text: 'Open the business\'s own website: is it current, and this business\'s own site (not a franchise or group page)?' }),
       h('li', { text: 'Confirm the address on the site or in an independent listing, and note that second URL.' }),
       h('li', { text: 'Find a business contact address published on a public page of the site, and note that page.' }),
-      h('li', { text: 'Write the verified facts in your own words. Only then run the existing intake step. Intake re-checks duplicates and suppression itself.' })),
+      h('li', { text: 'Click "Verify this business" above and write the verified facts in your own words. Intake re-checks duplicates and suppression itself.' })),
     missing.length ? h('div', {}, h('h3', { class: 'cc-h3', text: 'Still missing for intake' }), list(missing)) : null)));
 }

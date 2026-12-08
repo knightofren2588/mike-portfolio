@@ -22,6 +22,8 @@ import { onSessionEnd } from '../utilities/session.js';
 import { messageStatusBadge, statusBadge, renderValue } from '../components/ui.js';
 import { disclosure, collapsibleSection } from '../components/disclosure.js';
 import { openApproveDialog, openEditDialog, openRejectDialog } from './queueDialogs.js';
+import { contactSourceOf } from '../utilities/review.js';
+import { researchBrief } from '../components/findingsPanel.js';
 
 // ---------- remembered open/closed state (this signed-in session only; wiped on sign-out) ----------
 let ui = { sections: Object.create(null), cards: Object.create(null) };
@@ -139,9 +141,13 @@ function detailSections(prospect, snap) {
     ['Last contact', p.last_contact_at ? fmtDateTime(p.last_contact_at) : null]
   ]);
 
+  // Step 854: where the contact address was found, and who verified the business, from what intake recorded (read-only)
+  const src = contactSourceOf(p.notes);
   const research = [
     ['Pain point', p.pain_point, textBlock],
     ['Evidence', p.evidence, renderValue],
+    ['Contact address published at', src.sourceUrl, textBlock],
+    ['Verified by', src.verifiedBy ? src.verifiedBy + (src.verifiedAt ? ' · ' + src.verifiedAt : '') : null, textBlock],
     ['Proposed offer', p.proposed_offer, textBlock]
   ].filter((r) => hasValue(r[1]));
   const researchNode = research.length
@@ -156,9 +162,14 @@ function detailSections(prospect, snap) {
     ['Follow-ups sent', Number(p.followup_count) > 0 ? String(p.followup_count) : null]
   ]);
 
+  // Step 854: the stored website research and the recommendation sit next to the draft, so the evidence is on the same card you approve from
+  const findings = snap.findingsByProspect ? (snap.findingsByProspect.get(String(p.id)) || []) : [];
+  const blocked = isDoNotContact(p) || isSuppressed(snap, p.contact_email);
+
   return h('div', { class: 'cc-qdetails' },
     sub('Prospect', prospectRows),
     sub('Research', researchNode),
+    sub('Research findings and recommendation', researchBrief(findings, snap.findingsAvailable, blocked)),
     sub('Contact state', contactRows)
   );
 }

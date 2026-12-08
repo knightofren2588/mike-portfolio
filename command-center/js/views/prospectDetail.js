@@ -12,6 +12,7 @@
 import { h, notice, badge, emptyState, factList, fmtRange, fmtDateTime, fmtRelative, formatValue } from '../dom.js';
 import { isFollowupDue, isDoNotContact, isSuppressed, senderWarning } from '../api.js';
 import { launchPathPanel, findingsPanels, recommendedPanel } from '../components/findingsPanel.js';
+import { manualContactPanel } from './discoveryReview.js';
 import {
   messageTypeTitle, messageTypeLabel, messageTypeOrder, messageStatusLabel, activityLabel, activityKind
 } from '../utilities/labels.js';
@@ -180,7 +181,7 @@ function timelineTab(p, activities, order, now) {
   );
 }
 
-function contactTab(snap, p, now) {
+function contactTab(snap, p, now, ctx) {
   const due = isFollowupDue(p, now);
   const facts = factList([
     ['Status', statusBadge(p.status)],
@@ -200,7 +201,9 @@ function contactTab(snap, p, now) {
     // Reserved, inactive homes for future controlled actions (change status, mark do-not-contact, set next follow-up).
     reservedSlot('contact-status-change'),
     reservedSlot('contact-do-not-contact'),
-    reservedSlot('contact-next-followup')
+    reservedSlot('contact-next-followup'),
+    // Step 865: record an e-mail sent by hand (bookkeeping only; see discoveryReview.js)
+    manualContactPanel(p, ctx, isDoNotContact(p) || isSuppressed(snap, p.contact_email))
   ));
 }
 
@@ -279,7 +282,7 @@ export function render(container, ctx) {
   if (tab === 'research') content = researchTab(p, extras);
   else if (tab === 'outreach') content = outreachTab(messages);
   else if (tab === 'timeline') content = timelineTab(p, activities, ctx.route.params.order === 'asc' ? 'asc' : 'desc', now);
-  else if (tab === 'contact') content = contactTab(snap, p, now);
+  else if (tab === 'contact') content = contactTab(snap, p, now, ctx);
   else content = summaryTab(p, messages, activities, now, extras);
   container.appendChild(h('div', { class: 'cc-tab-panel' }, content));
 }

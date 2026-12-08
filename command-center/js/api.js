@@ -50,8 +50,10 @@ const DISCOVERY_COLUMNS = [
   'confidence', 'datasets', 'independent_datasets', 'operating_status', 'has_phone', 'has_email', 'identity_strength', 'qualification',
   'score', 'score_parts', 'shortlisted', 'shortlist_rank', 'shortlist_reason', 'hypotheses', 'missing', 'rules_version', 'crm_status',
   'crm_reason', 'crm_checked_at', 'prospect_id', 'research_status', 'research_attempts', 'research_error', 'researched_at',
-  'research_summary', 'research_claimed_at', 'promoted_at', 'first_seen_at', 'last_seen_at'
+  'research_summary', 'research_claimed_at', 'research_run_sha256', 'promoted_at', 'first_seen_at', 'last_seen_at'
 ].join(',');
+// Step 854: columns added by migration 55. Until it is applied the database answers 42703 and the list is read without them.
+const DISCOVERY_REVIEW_COLUMNS = ['dismissed_at', 'dismissed_reason'].join(',');
 const DISCOVERY_RUN_COLUMNS = ['id', 'run_key', 'kind', 'status', 'overture_release', 'rules_version', 'executor', 'stats', 'rows_staged', 'started_at', 'finished_at'].join(',');
 // Step 624: one heartbeat row per scheduled pull or research run (success or failure). The error text never contains an address or a link (the database refuses it).
 const DISCOVERY_HEARTBEAT_COLUMNS = ['id', 'kind', 'status', 'executor', 'error', 'started_at'].join(',');
@@ -140,7 +142,10 @@ async function selectFindings() {
 /** Discovery never blocks the rest of the app: any problem is reported as "unavailable". Only qualified candidates are loaded (rejected ones are counted in the run stats). */
 async function selectDiscovery() {
   try {
-    const result = await selectAll('discovery_candidates', DISCOVERY_COLUMNS, 'score', (q) => q.eq('qualification', 'qualified'));
+    const narrowQualified = (q) => q.eq('qualification', 'qualified');
+    let result;
+    try { result = await selectAll('discovery_candidates', DISCOVERY_COLUMNS + ',' + DISCOVERY_REVIEW_COLUMNS, 'score', narrowQualified); }
+    catch (err) { if (err && err.code === '42703') result = await selectAll('discovery_candidates', DISCOVERY_COLUMNS, 'score', narrowQualified); else throw err; }
     // the newest STAGING batch carries the statistics; heartbeats (kind pull / research) are loaded separately and never mistaken for it
     const { data: runs } = await sb.from('discovery_runs').select(DISCOVERY_RUN_COLUMNS).eq('kind', 'batch').order('started_at', { ascending: false }).limit(1);
     return { ...result, available: true, run: runs && runs[0] ? runs[0] : null, heartbeats: await selectHeartbeats(), loadedAt: new Date() };
@@ -181,6 +186,8 @@ async function selectDiscoveryHealth() {
  * candidate list (the Discovery screen does that). Public business names only: no email or phone value exists in these tables.
  */
 const OPS_CANDIDATE_COLUMNS = ['id', 'name', 'qualification', 'research_status', 'research_error', 'research_summary', 'research_claimed_at', 'researched_at', 'prospect_id', 'crm_status'].join(',');
+// Step 865: a business you marked "not a fit" must leave the Operations list and the sidebar count. Until migration 55 is applied the column does not exist (42703): read without it.
+const OPS_CANDIDATE_COLUMNS_DISMISS = OPS_CANDIDATE_COLUMNS + ',dismissed_at';
 async function selectOperationsDiscovery() {
   const readAt = new Date();
   let timer = null;
@@ -188,7 +195,9 @@ async function selectOperationsDiscovery() {
     const work = (async () => {
       const { data: runs, error: runError } = await sb.from('discovery_runs').select(DISCOVERY_HEARTBEAT_COLUMNS).in('kind', ['pull', 'research']).order('started_at', { ascending: false }).limit(60);
       if (runError) throw toError('discovery_runs', runError);
-      const { data: cands, error: candError } = await sb.from('discovery_candidates').select(OPS_CANDIDATE_COLUMNS).eq('qualification', 'qualified').in('research_status', ['done', 'claimed']).limit(500);
+      const readCands = (cols) => sb.from('discovery_candidates').select(cols).eq('qualification', 'qualified').in('research_status', ['done', 'claimed']).limit(500);
+      let { data: cands, error: candError } = await readCands(OPS_CANDIDATE_COLUMNS_DISMISS);
+      if (candError && candError.code === '42703') ({ data: cands, error: candError } = await readCands(OPS_CANDIDATE_COLUMNS));
       if (candError) throw toError('discovery_candidates', candError);
       return { available: true, heartbeats: runs || [], rows: cands || [], readAt: readAt.toISOString() };
     })();
