@@ -17,7 +17,8 @@ const KEYS = ['clientRequestId', 'history', 'insights', 'intent', 'message', 'op
 
 test('while disabled, nothing can make a request', async () => {
   const f = fakeInvoke(() => ok());
-  const ai = createStarkAi({ config: STARK_AI, invoke: f.invoke });
+  const OFF = Object.freeze({ ...STARK_AI, enabled: false }); // the shipping config is now enabled (Step 875E); this test is about the OFF state
+  const ai = createStarkAi({ config: OFF, invoke: f.invoke });
   ai.setContext({ page: 'prospect', prospectId: PID_A });
   const results = [await ai.send('hi'), await ai.sendQuickPrompt('prospect_followup'), await ai.checkService(), await ai.retry()];
   assert.ok(results.every((r) => r.code === 'disabled'));
