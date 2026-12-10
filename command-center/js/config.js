@@ -117,11 +117,11 @@ export const AUTOMATION_SYSTEMS = [
 // repository variables or n8n, so it can NOT confirm any of it, and every screen labels it "configured in config.js, not
 // verified". A database record (a run heartbeat, the Gate 9 sending switch) is the only thing shown as verified.
 //
-//   weeklyPull.enabled  false = you have left DISCOVERY_PULL_ENABLED unset in GitHub on purpose (Stage 1).
-//                       Set it to true (or delete the entry) in the same change that you switch the pull on.
+//   weeklyPull.enabled  false = you have left DISCOVERY_PULL_ENABLED unset in GitHub on purpose.
+//                       true  = the weekly pull is switched on (Step 875: set to true in the same change that switched DISCOVERY_PULL_ENABLED on).
 //   weeklyPull.setOn    the date you last checked this setting, shown next to it.
 export const CONFIGURED_SETTINGS = Object.freeze({
-  weeklyPull: Object.freeze({ enabled: false, setOn: '2026-12-02', note: 'DISCOVERY_PULL_ENABLED is left unset on purpose during Stage 1.' })
+  weeklyPull: Object.freeze({ enabled: true, setOn: '2026-12-10', note: 'DISCOVERY_PULL_ENABLED is set to true: the weekly pull runs on Mondays (Step 875).' })
 });
 
 // How long a database read for the Operations view may take before it is reported as unavailable (never blocks the page).
