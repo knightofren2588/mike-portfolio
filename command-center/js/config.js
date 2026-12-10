@@ -130,14 +130,15 @@ export const OPERATIONS_READ_TIMEOUT_MS = 15 * 1000;
 // =====================================================================================================
 // Phase 4A: Stark AI (read-only AI copilot)
 // =====================================================================================================
-// OFF BY DEFAULT. While enabled is false the Command Center makes NO network request for Stark AI and shows no
-// Stark AI "available" state. Turn it on only after the Supabase Edge Function "stark-ai" has been deployed,
-// its secrets configured, and you have approved it. PUBLIC VALUES ONLY: no API key belongs here (the Anthropic key
+// ENABLED (Step 875, Stage E). The Supabase Edge Function "stark-ai" (version 9, reads website research findings) is deployed and
+// its secret is configured. The panel is built only for a signed-in administrator (is_admin() must answer exactly true).
+// While enabled is false the Command Center makes NO network request for Stark AI and shows no Stark AI "available" state;
+// setting it back to false (a revert PR) switches Stark AI off again. PUBLIC VALUES ONLY: no API key belongs here (the Anthropic key
 // lives only in Supabase Edge Function secrets, never in this folder).
 //
 // The limits below mirror the server's limits (the server enforces its own and rejects anything larger).
 export const STARK_AI = Object.freeze({
-  enabled: false,
+  enabled: true,
   functionName: 'stark-ai',
 
   requestTimeoutMs: 55 * 1000,        // client gives up after this (the server's own model timeout is shorter)

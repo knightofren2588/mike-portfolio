@@ -10,9 +10,9 @@ const AI_FILES = fs.readdirSync(JS_DIR + 'ai').filter((f) => f.endsWith('.js')).
 const codeLines = (rel) => read(rel).split('\n').map((text, i) => ({ text, n: i + 1 })).filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l.text));
 const find = (files, re) => files.flatMap((f) => codeLines(f).filter((l) => re.test(l.text)).map((l) => f + ':' + l.n + ' ' + l.text.trim()));
 
-test('SHIPS DISABLED (tripwire: update this one test in the same change that deliberately enables Stark AI)', async () => {
+test('SHIPS ENABLED since Step 875 Stage E (tripwire: update this one test in the same change that deliberately switches Stark AI off or on)', async () => {
   const { STARK_AI } = await load('config.js');
-  assert.equal(STARK_AI.enabled, false);
+  assert.equal(STARK_AI.enabled, true);
   assert.ok(Object.isFrozen(STARK_AI));
   assert.equal(STARK_AI.functionName, 'stark-ai');
 });
