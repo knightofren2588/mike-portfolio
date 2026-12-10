@@ -10,6 +10,8 @@ const O = await load('utilities/operations.js');
 const D = await load('utilities/discovery.js');
 const S = await load('sendingStatus.js');
 const CFG = await load('config.js');
+// Step 875: the shipped config now has the weekly pull ON. The tests that describe the OFF behaviour (still a supported setting) pass this explicitly.
+const OFF_CONFIG = Object.freeze({ weeklyPull: Object.freeze({ enabled: false, setOn: '2026-12-02', note: 'DISCOVERY_PULL_ENABLED is left unset on purpose.' }) });
 
 const NOW = new Date('2026-12-02T17:00:00Z');
 const iso = (hoursAgo) => new Date(NOW.getTime() - hoursAgo * 3600000).toISOString();
@@ -51,7 +53,7 @@ test('every research and pull timestamp is an ISO string with the executor, so t
 
 // ---------------------------------------------------------------------------------------------------- weekly pull: configured is not verified
 test('weekly pull configured OFF is shown as disabled by CONFIGURATION, never as verified or live', () => {
-  const t = tileOf(view({ discovery: disc([hb('research', 'ok', 10)]) }), 'pull');
+  const t = tileOf(view({ configured: OFF_CONFIG, discovery: disc([hb('research', 'ok', 10)]) }), 'pull');
   assert.equal(t.state, 'disabled');
   assert.equal(t.basis, 'configured');
   assert.match(t.basisLabel, /not verified/);
@@ -60,11 +62,12 @@ test('weekly pull configured OFF is shown as disabled by CONFIGURATION, never as
   assert.ok(!/verified from a database/i.test(t.basisLabel));
 });
 
-test('the real config ships with the weekly pull configured off, and it is a frozen, dated setting', () => {
-  assert.equal(CFG.CONFIGURED_SETTINGS.weeklyPull.enabled, false);
+test('the real config ships with the weekly pull configured ON (Step 875 activation), and it is a frozen, dated setting', () => {
+  assert.equal(CFG.CONFIGURED_SETTINGS.weeklyPull.enabled, true);
   assert.match(CFG.CONFIGURED_SETTINGS.weeklyPull.setOn, /^\d{4}-\d{2}-\d{2}$/);
   assert.ok(Object.isFrozen(CFG.CONFIGURED_SETTINGS));
-  assert.equal(O.isPullConfiguredOff(), true);
+  assert.equal(O.isPullConfiguredOff(), false);
+  assert.equal(O.isPullConfiguredOff(OFF_CONFIG), true, 'the OFF setting is still understood');
 });
 
 test('a pull recorded AFTER config.js was last checked raises a configuration warning; an older one does not', () => {
@@ -80,9 +83,9 @@ test('a pull recorded AFTER config.js was last checked raises a configuration wa
 });
 
 test('with the pull configured off, a missing pull is NOT an attention item (the watchdog problem), but research still is', () => {
-  const v = view({ discovery: disc([hb('research', 'ok', 10)]) });
+  const v = view({ configured: OFF_CONFIG, discovery: disc([hb('research', 'ok', 10)]) });
   assert.ok(!kinds(v).includes('research'));
-  const bad = view({ discovery: disc([hb('research', 'ok', 70)]) });
+  const bad = view({ configured: OFF_CONFIG, discovery: disc([hb('research', 'ok', 70)]) });
   assert.ok(kinds(bad).includes('research'), 'stale research is still flagged');
   const h = D.healthOf([hb('research', 'ok', 10)], [], NOW, { skipPull: true });
   assert.equal(h.status, 'green');
@@ -232,7 +235,7 @@ test('"sending is off" is routine, so it is shown on the tile only and is never 
 // ---------------------------------------------------------------------------------------------------- missing data and failed reads
 test('discovery unavailable (missing tables, timeout, denied): tiles say unavailable, no attention entries are invented, nothing throws', () => {
   for (const d of [{ available: false, heartbeats: [], rows: [], missing: true }, { available: false, heartbeats: [], rows: [], timedOut: true }, { available: false }, null, undefined]) {
-    const v = view({ discovery: d, sending: sendOn() });
+    const v = view({ configured: OFF_CONFIG, discovery: d, sending: sendOn() });
     assert.equal(tileOf(v, 'research').state, 'unavailable');
     assert.equal(tileOf(v, 'pull').state, 'disabled', 'a configured value does not depend on the read; it just cannot be cross-checked');
     assert.match(tileOf(v, 'pull').evidence.map((e) => e.text).join(' '), /could not be detected/);
@@ -372,4 +375,13 @@ test('every state and the new severity have CSS, and the screens use the new wor
   assert.match(read('views/overview.js'), /block\('Needs my attention'/);
   assert.match(read('views/overview.js'), /engineStrip\(ops, now\)/);
   assert.match(read('views/status.js'), /sendingStatusCard\(ctx\.sending, now\)/);
+});
+
+// ---------------------------------------------------------------------------------------------------- Step 875: weekly pull switched ON
+test('with the real (ON) config the pull is judged from its heartbeats, a recent pull is live and raises no configuration warning, a pull older than 9 days is stale', () => {
+  const live = view({ discovery: disc([hb('research', 'ok', 10), hb('pull', 'ok', 24 * 2)]) });
+  assert.equal(tileOf(live, 'pull').state, 'live'); assert.equal(tileOf(live, 'pull').basis, 'database');
+  assert.ok(!kinds(live).includes('config'), 'a pull after the setting date is expected when the pull is ON');
+  assert.equal(tileOf(view({ discovery: disc([hb('research', 'ok', 10), hb('pull', 'ok', 24 * 10)]) }), 'pull').state, 'stale');
+  assert.equal(tileOf(view({ discovery: disc([hb('research', 'ok', 10)]) }), 'pull').state, 'no_record');
 });
