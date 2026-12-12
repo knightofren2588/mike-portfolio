@@ -13,6 +13,7 @@ import { h, notice, badge, emptyState, factList, fmtRange, fmtDateTime, fmtRelat
 import { isFollowupDue, isDoNotContact, isSuppressed, senderWarning } from '../api.js';
 import { launchPathPanel, findingsPanels, recommendedPanel } from '../components/findingsPanel.js';
 import { manualContactPanel } from './discoveryReview.js';
+import { suppressPanel } from './communication.js';
 import {
   messageTypeTitle, messageTypeLabel, messageTypeOrder, messageStatusLabel, activityLabel, activityKind
 } from '../utilities/labels.js';
@@ -203,7 +204,9 @@ function contactTab(snap, p, now, ctx) {
     reservedSlot('contact-do-not-contact'),
     reservedSlot('contact-next-followup'),
     // Step 865: record an e-mail sent by hand (bookkeeping only; see discoveryReview.js)
-    manualContactPanel(p, ctx, isDoNotContact(p) || isSuppressed(snap, p.contact_email))
+    manualContactPanel(p, ctx, isDoNotContact(p) || isSuppressed(snap, p.contact_email)),
+    // Step 876-A: opt-out / bounce from the browser
+    suppressPanel(p, ctx, isDoNotContact(p) || isSuppressed(snap, p.contact_email))
   ));
 }
 

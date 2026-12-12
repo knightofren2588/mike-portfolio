@@ -24,7 +24,7 @@ export const NAV = [
     ]
   },
   { group: 'Activity', items: [{ route: 'activity', label: 'Activity Feed' }, { route: 'outgoing', label: 'Outgoing Email' }] },
-  { group: 'Automation', items: [{ route: 'status', label: 'System Status', badge: 'status', alert: true }] }
+  { group: 'Automation', items: [{ route: 'communication', label: 'Communication' }, { route: 'status', label: 'System Status', badge: 'status', alert: true }] }
 ];
 
 export function navEntry(route) {
