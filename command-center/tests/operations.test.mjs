@@ -337,7 +337,10 @@ test('the write allow-list is untouched: actions.js still has exactly the three 
   assert.doesNotMatch(actions, /get_sending_status/);
   for (const f of allJs('.')) {
     const src = codeOnly(f);
-    assert.doesNotMatch(src, /set_sending_control|revoke_outreach_approval|resolve_stale_send/, f + ' must not call a Gate 9 control function');
+    // Step 876-A (director decision): the browser may now revoke an approval and resolve a stuck send, but ONLY through communicationActions.js (its own frozen allow-list, tested in communication.test.mjs).
+    // The raw switch/cap setter (set_sending_control) stays unreachable from the browser everywhere.
+    assert.doesNotMatch(src, /set_sending_control/, f + ' must not call the raw sending-switch setter');
+    if (f !== 'communicationActions.js') assert.doesNotMatch(src, /revoke_outreach_approval|resolve_stale_send/, f + ' must not call a Gate 9 control function');
     if (f !== 'sendingStatus.js' && f !== path.join('ai', 'starkAiAccess.js')) assert.ok(!/get_sending_status/.test(src), f + ' must not call the status function directly');
   }
 });

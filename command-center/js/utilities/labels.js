@@ -98,7 +98,13 @@ const ACTIVITY_META = {
   reply_received:      { label: 'Reply received',      group: 'replies' },
   message_approved:    { label: 'Message approved',    group: 'approvals' },
   message_rejected:    { label: 'Message rejected',    group: 'approvals' },
-  message_edited:      { label: 'Draft edited',        group: 'approvals' }
+  message_edited:      { label: 'Draft edited',        group: 'approvals' },
+  prospect_suppressed: { label: 'Suppressed (do not contact)', group: 'replies' },
+  reply_review_resolved: { label: 'Held reply resolved', group: 'replies' },
+  mailbox_copy_seen:   { label: 'Mailbox copy seen (not delivery proof)', group: 'outreach' },
+  followup_scheduled:  { label: 'Follow-up date set',  group: 'outreach' },
+  followup_hold_set:   { label: 'Follow-up put on hold', group: 'outreach' },
+  approval_revoked:    { label: 'Approval revoked',    group: 'approvals' }
 };
 
 export const ACTIVITY_GROUPS = {

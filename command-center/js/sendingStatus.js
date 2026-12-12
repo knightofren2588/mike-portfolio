@@ -13,6 +13,7 @@
 import { sb } from './supabaseClient.js';
 import { OPERATIONS_READ_TIMEOUT_MS } from './config.js';
 import { onSessionEnd } from './utilities/session.js';
+import { windowOf, stuckSendsOf, inFlightSendsOf, senderTypesOf } from './utilities/communication.js';
 
 const CACHE_MS = 60 * 1000;
 
@@ -41,7 +42,14 @@ export function normalizeSendingStatus(data, readAt) {
     approvedWaiting: toCount(data.approved_waiting),
     scheduled: toCount(data.scheduled),
     authorizedInFlight: toCount(data.authorized_in_flight),
-    staleAuthorized: toCount(data.stale_authorized)
+    staleAuthorized: toCount(data.stale_authorized),
+    // Step 876-A (migration 58). Absent on a database that does not have it yet: window null, no stuck sends, no types.
+    window: windowOf(data.window),
+    stuckSends: stuckSendsOf(data.stuck_sends),
+    inFlightSends: inFlightSendsOf(data.in_flight_sends),
+    claimedWaiting: toCount(data.claimed_waiting),
+    senderTypes: senderTypesOf(data.sender_types_enabled),
+    hasWindowFeature: Object.prototype.hasOwnProperty.call(data, 'window')
   };
 }
 

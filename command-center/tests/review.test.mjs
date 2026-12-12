@@ -241,7 +241,8 @@ test('the existing approval write list is untouched, and only the intended files
   const actions = read('actions.js');
   assert.match(actions, /const ALLOWED_RPCS = Object\.freeze\(\[\s*'approve_outreach_message',\s*'reject_outreach_message',\s*'edit_outreach_draft'\s*\]\);/);
   const rpcFiles = allJs().filter((f) => /\.rpc\(/.test(code(f))).sort();
-  assert.deepEqual(rpcFiles, ['actions.js', 'discoveryActionsLive.js', 'router.js', 'sendingStatus.js'].sort());
+  assert.deepEqual(rpcFiles, ['actions.js', 'communicationActionsLive.js', 'discoveryActionsLive.js', 'router.js', 'sendingStatus.js'].sort());   // Step 876-A added communicationActionsLive.js
+  assert.match(code('communicationActionsLive.js'), /rpc: \(name, args\) => sb\.rpc\(name, args\)/);
   assert.match(code('discoveryActionsLive.js'), /rpc: \(name, args\) => sb\.rpc\(name, args\)/);
 });
 

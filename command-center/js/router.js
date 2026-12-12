@@ -28,6 +28,7 @@ import * as prospects from './views/prospects.js';
 import * as prospectDetail from './views/prospectDetail.js';
 import * as activity from './views/activity.js';
 import * as status from './views/status.js';
+import * as communication from './views/communication.js';
 import * as discovery from './views/discovery.js';
 import * as discoveryDetail from './views/discoveryDetail.js';
 import { isAwaitingVerification } from './utilities/discovery.js';
@@ -42,7 +43,8 @@ const ROUTES = {
   discovery: { view: discovery, detail: discoveryDetail },
   outgoing: { view: outgoing, detail: outgoingDetail },
   activity: { view: activity },
-  status: { view: status }
+  status: { view: status },
+  communication: { view: communication }
 };
 const DEFAULT_ROUTE = 'overview';
 
@@ -220,6 +222,10 @@ async function renderRoute() {
 
     // Overview and System Status also show the Operations view: the discovery run records and the Gate 9 sending status. Two read-only,
     // fail-soft reads (a problem in either is shown as "unavailable" on its tile and never blocks the page).
+    if (r.name === 'communication') {
+      ctx.sending = await getSendingStatus({ force: true });   // always fresh: this screen changes sending
+      if (token !== renderToken || !main || !shell) return;
+    }
     if (r.name === 'overview' || r.name === 'status') {
       const both = await Promise.all([getOperationsDiscovery(), getSendingStatus()]);
       ctx.opsDiscovery = both[0];
