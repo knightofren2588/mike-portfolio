@@ -295,6 +295,44 @@ export async function getDiscoveryFindings(candidateId) {
   }
 }
 
+const DEEP_REPORT_COLUMNS = 'id,candidate_id,job_id,base_run_sha256,revision,status,decision,channel_mode,report,report_sha256,evidence,evidence_sha256,engine_version,drafted_at,created_at';
+const DEEP_JOB_COLUMNS = 'id,candidate_id,base_run_sha256,status,attempts,error,claimed_at,finished_at,next_at';
+
+/** Step 877: the deep-research position (mode, today's claims, this month's spend, uncertain calls). Read-only selects; fail-soft: a problem here never blocks the page. */
+export async function getDeepOverview() {
+  try {
+    const month = new Date().toISOString().slice(0, 7), since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const [set, bud, claims] = await Promise.all([
+      sb.from('deep_settings').select('mode,daily_limit,monthly_budget_micro,per_business_micro').limit(1),
+      sb.from('deep_budget').select('status,amount_micro').eq('month', month).limit(2000),
+      sb.from('deep_jobs').select('id', { count: 'exact', head: true }).gt('claimed_at', since)
+    ]);
+    for (const x of [set, bud, claims]) if (x.error) throw toError('deep', x.error);
+    return { available: true, settings: set.data || [], budget: bud.data || [], claims24: claims.count || 0 };
+  } catch (err) {
+    if (err && err.authExpired) throw err;
+    return { available: false, settings: [], budget: [], claims24: 0 };
+  }
+}
+
+/** Step 877: the deep reports, jobs and overview for ONE candidate. Read-only; fail-soft. */
+export async function getDeepData(candidateId) {
+  try {
+    const id = String(candidateId);
+    const [rep, jobs, overview] = await Promise.all([
+      sb.from('deep_reports').select(DEEP_REPORT_COLUMNS).eq('candidate_id', id).order('created_at', { ascending: false }).limit(6),
+      sb.from('deep_jobs').select(DEEP_JOB_COLUMNS).eq('candidate_id', id).order('claimed_at', { ascending: false }).limit(5),
+      getDeepOverview()
+    ]);
+    if (rep.error) throw toError('deep_reports', rep.error);
+    if (jobs.error) throw toError('deep_jobs', jobs.error);
+    return { available: overview.available, reports: rep.data || [], jobs: jobs.data || [], overview };
+  } catch (err) {
+    if (err && err.authExpired) throw err;
+    return { available: false, reports: [], jobs: [], overview: { available: false, settings: [], budget: [], claims24: 0 } };
+  }
+}
+
 /** Load (or reuse) one read-only snapshot of the CRM. */
 export function getSnapshot(options) {
   const force = !!(options && options.force);

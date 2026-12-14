@@ -141,11 +141,11 @@ function fake(answer) {
   return { actions, calls, cleared: () => cleared };
 }
 
-test('the write allow-list is exactly four functions, and none of them can approve, send or change a message', () => {
-  assert.deepEqual([...A.ALLOWED_RPCS], ['admin_verify_candidate', 'admin_draft_for_candidate', 'admin_dismiss_candidate', 'admin_record_manual_contact']);
+test('the write allow-list is exactly five functions, and none of them can approve, send or change a message', () => {
+  assert.deepEqual([...A.ALLOWED_RPCS], ['admin_verify_candidate', 'admin_draft_for_candidate', 'admin_dismiss_candidate', 'admin_record_manual_contact', 'admin_draft_from_deep_report']);   // Step 877 added the last
   assert.ok(Object.isFrozen(A.ALLOWED_RPCS));
   const src = code('discoveryActions.js');
-  assert.equal((src.match(/\bcall\(\s*'/g) || []).length, 4, 'exactly four call sites');
+  assert.equal((src.match(/\bcall\(\s*'/g) || []).length, 5, 'exactly five call sites');
   assert.doesNotMatch(src, /approve_outreach|reject_outreach|edit_outreach|set_sending_control|revoke_outreach|resolve_stale|get_sending|\.from\(|\.insert\(|\.update\(|\.upsert\(|\.delete\(|fetch\(|XMLHttpRequest/);
 });
 
@@ -247,7 +247,7 @@ test('the existing approval write list is untouched, and only the intended files
 });
 
 test('the new screens write nothing directly and never build HTML from text', () => {
-  for (const f of ['views/discoveryReview.js', 'views/discoveryDetail.js', 'views/discovery.js', 'utilities/review.js', 'discoveryActions.js']) {
+  for (const f of ['views/discoveryReview.js', 'views/discoveryDetail.js', 'views/discovery.js', 'views/discoveryDeep.js', 'utilities/deepReport.js', 'utilities/review.js', 'discoveryActions.js']) {
     const src = code(f);
     assert.doesNotMatch(src, /innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function|localStorage|sessionStorage|\.from\(\s*['"]|\.insert\(|\.update\(|\.upsert\(|\.delete\(|fetch\(|mailto:/, f);
     assert.doesNotMatch(src, /\.rpc\(/, f + ' must go through discoveryActions.js');
