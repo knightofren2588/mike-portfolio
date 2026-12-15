@@ -1,9 +1,10 @@
 // The browser writes added in Step 854: verify a discovered business, create its first draft, and mark it "not a fit".
 //
 // They are kept in THIS file, with their own allow-list, so that actions.js (the three approval functions) stays exactly as it was.
-// It can call exactly four database functions (RPCs) and nothing else:
+// It can call exactly five database functions (RPCs) and nothing else:
 //   admin_verify_candidate, admin_draft_for_candidate (with the research run id), admin_dismiss_candidate,
 //   admin_record_manual_contact (Step 865: record an e-mail you sent by hand; creates no message record, id or send-ledger entry)
+//   admin_draft_from_deep_report (Step 877: a draft bound to one exact deep report and stage-1 run; see draftFromDeepReport)
 // There is no generic "update a row" helper, no delete, no direct table write, no call to n8n, SMTP or any email service.
 // Each database function re-checks that you are the allowlisted admin and re-applies the existing intake, duplicate, suppression,
 // do-not-contact, identity and one-draft-per-prospect rules; the checks here and in the screen only give faster feedback.
@@ -12,6 +13,7 @@
 // This file takes the database client as an argument (see discoveryActionsLive.js) so the tests can run it with no network.
 
 import { UUID_RE, validateVerification, validateDraft, validateManualContact, outcomeOf, REASON_MAX } from './utilities/review.js';
+import { validateTransfer } from './utilities/deepReport.js';
 
 const RUN_RE = /^[0-9a-f]{64}$/;   // a research run is identified by its sha256
 
@@ -19,7 +21,8 @@ export const ALLOWED_RPCS = Object.freeze([
   'admin_verify_candidate',
   'admin_draft_for_candidate',
   'admin_dismiss_candidate',
-  'admin_record_manual_contact'
+  'admin_record_manual_contact',
+  'admin_draft_from_deep_report'   // Step 877: a draft built from ONE exact deep report and ONE exact stage-1 run; the database re-checks both hashes and every rule
 ]);
 
 export class ReviewError extends Error {
@@ -89,6 +92,21 @@ export function makeDiscoveryActions(deps) {
       const run = String(input && input.runSha256 ? input.runSha256 : '').toLowerCase();
       if (!RUN_RE.test(run)) throw new ReviewError('This page does not know which research run it is showing. Refresh the page and try again. Nothing was saved.');
       const data = await call('admin_draft_for_candidate', { p_candidate_id: id, p_subject: check.values.subject, p_body: check.values.body, p_expected_run_sha256: run });
+      return outcomeOf('draft', data);
+    },
+
+    /**
+     * Step 877: create ONE unapproved draft from a deep report. The reviewer must have read THIS report revision (its hash) built on THIS stage-1 run (its hash):
+     * the database refuses if either changed, if a newer revision exists, if the report does not recommend outreach, if the business has no published e-mail, or if the
+     * business is not human-verified. It then calls the same draft function as above. Nothing is approved, scheduled or sent.
+     */
+    async draftFromDeepReport(candidateId, input) {
+      const id = needId(candidateId);
+      const t = validateTransfer(input);
+      if (!t.ok) throw new ReviewError(Object.values(t.errors)[0]);
+      const check = validateDraft(input);
+      if (!check.ok) throw new ReviewError(Object.values(check.errors)[0]);
+      const data = await call('admin_draft_from_deep_report', { p_candidate_id: id, p_report_id: String(input.reportId), p_report_sha256: String(input.reportSha256).toLowerCase(), p_run_sha256: String(input.runSha256).toLowerCase(), p_subject: check.values.subject, p_body: check.values.body });
       return outcomeOf('draft', data);
     },
 

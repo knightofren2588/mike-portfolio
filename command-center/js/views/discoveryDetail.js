@@ -12,6 +12,7 @@ import { linkFor } from '../utilities/discoveryLink.js';
 import { panel, emptyBlock } from '../components/ui.js';
 import { findingsPanels } from '../components/findingsPanel.js';
 import { reviewPanels } from './discoveryReview.js';
+import { deepPanels, deepPrefill } from './discoveryDeep.js';
 import { recommendation, latestRun, countByStatus } from '../utilities/findings.js';
 import {
   STAGE_TEXT, CRM_TEXT, RESEARCH_TEXT, PHASE_TEXT, CONTACT_NOT_CONSENT, contactOf, identityOf, researchBadgeOf, outreachChecks, phaseOf, stageOf, regionLabel, groupLabel, hypothesesOf, missingOf, researchFacts, scoreLines
@@ -58,7 +59,9 @@ export function render(container, ctx) {
   ];
   const standingBody = h('div', {}, factList(standing), c.prospect_id ? h('p', {}, h('a', { class: 'cc-link-strong', href: hrefProspect(c.prospect_id), text: 'Open the prospect record →' })) : null);
   container.appendChild(panel('Where this stands', standingBody));
-  reviewPanels(c, ctx, { link, phase, identity: idn, findings, contact }).forEach((p) => container.appendChild(p));
+  reviewPanels(c, ctx, { link, phase, identity: idn, findings, contact, deepPrefill: deepPrefill(c, ctx) }).forEach((p) => container.appendChild(p));
+  // Step 877: deep research (Stage 2): status, report, evidence and the one bound draft action (read-only otherwise)
+  if (!blocked) deepPanels(c, ctx, { link, phase, identity: idn }).forEach((p) => container.appendChild(p));
 
   // ----- outreach readiness: every check, passed or not -----
   container.appendChild(panel('Outreach readiness', h('div', {},

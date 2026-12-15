@@ -10,6 +10,7 @@ import { buildHash, pickEnum, pickText, hrefDiscovery, hrefProspect } from '../u
 import { fmtDate, fmtFull } from '../utilities/format.js';
 import { scorePill, emptyBlock, panel, stat } from '../components/ui.js';
 import { discoveryHealthCard } from '../components/discoveryHealth.js';
+import { deepSummaryPanel } from './discoveryDeep.js';
 import { isPullConfiguredOff } from '../utilities/operations.js';
 import { annotate } from '../utilities/discoveryLink.js';
 import { PROSPECT_PAGE_SIZE } from '../config.js';
@@ -92,6 +93,7 @@ export function render(container, ctx) {
     stat('Last discovery run', sum.run && sum.run.startedAt ? fmtDate(sum.run.startedAt, new Date()) + ' · ' + runText : runText)
   ));
   container.appendChild(h('div', { class: 'cc-health-grid' }, discoveryHealthCard(d, new Date(), { pullOffConfigured: isPullConfiguredOff() })));
+  if (ctx.deepOverview) container.appendChild(deepSummaryPanel(ctx.deepOverview));   // Step 877: read-only mode, daily use and monthly spend
 
   // ----- outreach-ready: the only place a draft is waiting for you -----
   const ready = sortCandidates(rows.filter((c) => c.phase === 'outreach_ready'), 'score').slice(0, 8);

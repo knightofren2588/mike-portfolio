@@ -19,7 +19,7 @@ import { briefOf } from '../utilities/brief.js';
 const SENDING_NOTE = 'Nothing is approved, scheduled or sent from this screen. A draft appears in the Approval Queue as unapproved; you approve it there.';
 
 /** Runs `work` with the dialog locked. Success: close, banner, reload. Failure: stay open with the reason; nothing is lost. */
-async function run(modal, ctx, state, work, successText) {
+export async function run(modal, ctx, state, work, successText) {
   modal.setError('');
   modal.setBusy(true);
   let outcome;
@@ -44,9 +44,9 @@ async function run(modal, ctx, state, work, successText) {
   ctx.reload();
 }
 
-const field = (id, label, control, hint) => h('div', { class: 'cc-modal-field' }, h('label', { for: id, text: label }), control, hint ? h('p', { class: 'cc-muted', text: hint }) : null);
+export const field = (id, label, control, hint) => h('div', { class: 'cc-modal-field' }, h('label', { for: id, text: label }), control, hint ? h('p', { class: 'cc-muted', text: hint }) : null);
 
-function copyButton(text, label) {
+export function copyButton(text, label) {
   return h('button', {
     type: 'button', class: 'cc-btn', text: label || 'Copy',
     on: { click: (e) => {
@@ -264,7 +264,14 @@ export function reviewPanels(c, ctx, opts) {
 
   if (!prospect && !c.prospect_id && phase !== 'blocked' && c.crm_status === 'clear') {
     const verify = h('button', { type: 'button', class: 'cc-btn cc-btn-primary', text: 'Verify this business…' });
-    verify.addEventListener('click', () => openVerifyDialog(c, ctx, evidenceOf(c, contact, identity)));
+    const stored = evidenceOf(c, contact, identity);
+    // Step 877: a page where deep research saw an e-mail address is offered as a starting point, never as a verified fact; you open it and type the address yourself
+    const dp = opts.deepPrefill;
+    if (dp && dp.sourceUrl && !(stored.prefill && stored.prefill.sourceUrl) && identity && identity.usable) {
+      stored.prefill = { ...(stored.prefill || {}), sourceUrl: dp.sourceUrl };
+      stored.items.push({ key: 'deep_contact', label: 'Contact page (deep research)', state: 'ambiguous', value: dp.sourceUrl, note: 'Deep research saw a published e-mail address on this page. Prefilled below as a starting point: open the page yourself and type the address exactly as published.' });
+    }
+    verify.addEventListener('click', () => openVerifyDialog(c, ctx, stored));
     const no = h('button', { type: 'button', class: 'cc-btn', text: 'Not a fit…' });
     no.addEventListener('click', () => openDismissDialog(c, ctx));
     out.push(panel('Your decision', h('div', {},

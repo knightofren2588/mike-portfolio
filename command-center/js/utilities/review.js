@@ -112,6 +112,13 @@ const REFUSALS = {
   check_failed_invalid_website: 'The suppression check could not read the website. Nothing was saved.',
   subject_and_body_required: 'Write both a subject and a message.',
   research_not_done: 'Website research has not finished for this business, so a draft cannot be made yet.',
+  report_changed: 'The report changed after you opened it. Refresh the page and read the current one. Nothing was saved.',
+  newer_report_exists: 'A newer version of this report exists. Refresh the page and read that one. Nothing was saved.',
+  report_not_found: 'That report is no longer available. Refresh the page.',
+  report_not_ready: 'This report has measurements only, so it cannot create a draft.',
+  report_does_not_recommend_outreach: 'This report does not recommend outreach, so no draft was made.',
+  manual_channel_no_draft: 'This business publishes no e-mail address. A contact form is never submitted for you. No draft was made.',
+  report_and_run_hash_required: 'This page does not know which report and research run it is showing. Refresh the page. Nothing was saved.',
   not_in_crm_yet_run_intake_first: 'Verify the business first (that adds it to the CRM), then write the message.',
   identity_not_confirmed: 'The website that was researched could not be confirmed as this business\'s own, so the research cannot be used. Open the real website yourself; no draft was made.',
   research_outdated: 'The research on file was made with an older version of the research tool. It has to be re-run before a draft can use it. No draft was made.',
@@ -165,7 +172,7 @@ export function outcomeOf(action, data) {
   const d = data && typeof data === 'object' ? data : {};
   if (action === 'draft') {
     const top = str(d.result);
-    if (top !== 'created') return { ok: false, kind: 'refused', reason: str(d.reason), message: refusalText(d.reason), findingsAttached: false, stale: ['research_changed', 'research_run_required', 'candidate_not_found'].indexOf(str(d.reason)) !== -1 };
+    if (top !== 'created') return { ok: false, kind: 'refused', reason: str(d.reason), message: refusalText(d.reason), findingsAttached: false, stale: ['research_changed', 'research_run_required', 'candidate_not_found', 'report_changed', 'newer_report_exists', 'report_not_found'].indexOf(str(d.reason)) !== -1 };
     const dr = d.draft_result && typeof d.draft_result === 'object' ? d.draft_result : {};
     const attached = !!(d.findings_result && (d.findings_result.result === 'created' || d.findings_result.result === 'already_exists'));
     if (dr.result === 'created') return { ok: true, kind: 'created', reason: 'ok', message: 'The draft was created. It is NOT approved. Review it in the Approval Queue.', findingsAttached: attached, messageId: dr.id || null };

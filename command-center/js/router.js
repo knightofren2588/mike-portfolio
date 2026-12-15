@@ -8,7 +8,7 @@
 
 import { sb, startupError } from './supabaseClient.js';
 import * as auth from './auth.js';
-import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDiscoveryHealth, getProviderMessageIds, getOperationsDiscovery } from './api.js';
+import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDeepData, getDeepOverview, getDiscoveryHealth, getProviderMessageIds, getOperationsDiscovery } from './api.js';
 import { getSendingStatus, clearSendingStatus } from './sendingStatus.js';
 import { h, clear, notice } from './dom.js';
 import { closeActiveModal } from './modal.js';
@@ -210,7 +210,8 @@ async function renderRoute() {
     // Discovery data is loaded only on its own screen (read-only; a problem there never blocks the rest of the app).
     if (r.name === 'discovery') {
       ctx.discovery = await getDiscovery();
-      if (r.segments[1] && ctx.discovery.available) ctx.discoveryFindings = await getDiscoveryFindings(r.segments[1]);
+      if (r.segments[1] && ctx.discovery.available) { ctx.discoveryFindings = await getDiscoveryFindings(r.segments[1]); ctx.deep = await getDeepData(r.segments[1]); }
+      else if (!r.segments[1] && ctx.discovery.available) ctx.deepOverview = await getDeepOverview();   // Step 877: read-only, fail-soft
       if (token !== renderToken || !main || !shell) return;
     }
 
