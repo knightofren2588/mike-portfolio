@@ -15,6 +15,7 @@ import { panel } from '../components/ui.js';
 import { hrefQueue, hrefProspect } from '../utilities/query.js';
 import { validateVerification, validateDraft, suggestDraft, evidenceOf, validateManualContact, nextManualStep, MANUAL_STEPS, FACTS_MIN, FACTS_MAX, SUBJECT_MAX, BODY_MAX, REASON_MAX } from '../utilities/review.js';
 import { briefOf } from '../utilities/brief.js';
+import { footerPreview, footerBlocks } from '../components/footerPreview.js';
 
 const SENDING_NOTE = 'Nothing is approved, scheduled or sent from this screen. A draft appears in the Approval Queue as unapproved; you approve it there.';
 
@@ -139,26 +140,28 @@ export function openDraftDialog(c, findings, ctx) {
   const body = h('textarea', { id: 'cc-d-body', rows: '14', maxlength: String(BODY_MAX), spellcheck: 'true' });
   subject.value = sug.subject; body.value = sug.body;   // property assignment: never parsed as HTML
   const problems = h('p', { class: 'cc-muted cc-counter' });
+  let button = null;
+  const preview = footerPreview({ getBody: () => body.value, intro: 'Your text above plus the verified compliance footer: exactly what will be stored. Nothing is approved or sent.', onResult: (r) => { state.blocked = footerBlocks(r); validate(); } });
 
   const content = h('div', {},
     notice(sug.state === 'ready' ? 'info' : 'warn', sug.note),
     factList([['Research run shown', runSha ? runSha.slice(0, 12) + '…' + (c.researched_at ? ' · researched ' + new Date(c.researched_at).toLocaleDateString() : '') : 'unknown'], ['If it is re-run before you save', 'the save is refused and you are asked to refresh']]),
-    h('p', { class: 'cc-muted', text: 'Saving creates ONE draft for ' + c.name + ' and attaches the research to the prospect. ' + SENDING_NOTE + ' The compliance footer is added later by the sending layer, so do not write one here.' }),
+    h('p', { class: 'cc-muted', text: 'Saving creates ONE draft for ' + c.name + ' and attaches the research to the prospect. ' + SENDING_NOTE + ' The verified compliance footer is added for you when you save (see the complete message below), so do not write one here.' }),
     sug.basis ? factList([['Based on', sug.basis.service], ['What was seen', sug.basis.observation], ['Source page', sug.basis.source || '—']]) : null,
     field('cc-d-subject', 'Subject', subject),
     field('cc-d-body', 'Message', body),
+    preview.el,
     problems
   );
 
-  let button = null;
   function validate() {
     const r = validateDraft({ subject: subject.value, body: body.value });
     problems.textContent = r.ok ? body.value.length + ' / ' + BODY_MAX + ' characters · ready to save as a draft.' : Object.values(r.errors)[0];
     if (!runSha) { problems.textContent = 'This page does not know which research run it is showing. Refresh the page.'; if (button) button.disabled = true; return; }
-    if (button) button.disabled = !r.ok;
+    if (button) button.disabled = !r.ok || !!state.blocked;
   }
   subject.addEventListener('input', validate);
-  body.addEventListener('input', validate);
+  body.addEventListener('input', () => { validate(); preview.refresh(); });
 
   const modal = openModal({
     title: 'Write the first message',
@@ -175,7 +178,7 @@ export function openDraftDialog(c, findings, ctx) {
     ]
   });
   button = modal.buttons[1];
-  validate();
+  validate(); preview.refresh(true);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------------------

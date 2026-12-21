@@ -436,8 +436,9 @@ export function isSent(message) {
  */
 export function senderCapability(messageType) {
   const entry = SENDER_WORKFLOWS[messageType];
-  if (!entry) return { state: 'none', workflow: null, note: null };
-  return { state: entry.published ? 'ready' : 'unready', workflow: entry.workflow || 'sender workflow', note: entry.note || null };
+  if (!entry) return { state: 'none', workflow: null, note: null, supported: false, tested: null, liveVerified: false };
+  // supported = the workflow is built to send this type; state = the owner's published flag. liveVerified is ALWAYS false: Command Center cannot see n8n.
+  return { state: entry.published ? 'ready' : 'unready', workflow: entry.workflow || 'sender workflow', note: entry.note || null, supported: entry.supported === true, tested: entry.tested || null, liveVerified: false };
 }
 
 /** Warning for approving / queueing a message of this type, or null when config.js marks its sender as published. */

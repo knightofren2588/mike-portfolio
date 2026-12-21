@@ -11,6 +11,7 @@ import { openModal } from '../modal.js';
 import { review } from '../discoveryActionsLive.js';
 import { panel } from '../components/ui.js';
 import { run, field, copyButton } from './discoveryReview.js';
+import { footerPreview, footerBlocks } from '../components/footerPreview.js';
 import { SUBJECT_MAX, BODY_MAX, validateDraft } from '../utilities/review.js';
 import { DECISION_TEXT, MODE_TEXT, CHANNEL_TEXT, CLASS_TEXT, usd, shownReport, jobState, transferState, reportView, evidenceRows, budgetSummary, validateTransfer } from '../utilities/deepReport.js';
 
@@ -81,7 +82,7 @@ function reportPanels(c, row, v, ts, ctx) {
   // ----- the suggested message and the one action
   const msgBody = [];
   if (v.message) {
-    msgBody.push(notice('info', 'A SUGGESTION only. It is not a draft, it is not approved, and it has not been checked by a person. The compliance footer is added later by the sending layer.'),
+    msgBody.push(notice('info', 'A SUGGESTION only. It is not a draft, it is not approved, and it has not been checked by a person. It has no footer: the verified compliance footer is added for you, by the database, when a draft is saved, and you see the complete message before you save and again before you approve.'),
       factList([['Subject', v.message.subject], ['Based on evidence', v.message.basedOn.join(', ') || '—']]), h('pre', { class: 'cc-pre', text: v.message.body }), copyButton(v.message.subject + '\n\n' + v.message.body, 'Copy the suggestion'));
   } else msgBody.push(h('p', { class: 'cc-muted', text: 'The report has no suggested message. Nothing is invented for you.' }));
   if (v.strategy && v.strategy.angle) msgBody.push(factList([['Approach', String(v.strategy.angle).slice(0, 220)], ['Cautions', Array.isArray(v.strategy.cautions) && v.strategy.cautions.length ? v.strategy.cautions.map((x) => String(x).slice(0, 140)).join('; ') : '—']]));
@@ -103,24 +104,25 @@ export function openDeepDraftDialog(c, row, v, ctx) {
   const confirm = h('input', { id: 'cc-dd-confirm', type: 'checkbox' });   // never ticked for you
   const problems = h('p', { class: 'cc-muted cc-counter' });
   const input = () => ({ subject: subject.value, body: body.value, reportId: row.id, reportSha256: row.report_sha256, runSha256: row.base_run_sha256, confirmed: confirm.checked });
+  let button = null;
+  const preview = footerPreview({ getBody: () => body.value, intro: 'Your text above plus the verified compliance footer: exactly what will be stored. Nothing is approved or sent.', onResult: (r) => { state.blocked = footerBlocks(r); validate(); } });
   const content = h('div', {},
-    notice('info', 'This creates ONE draft for ' + c.name + ' from deep report revision ' + row.revision + '. ' + SENDING_NOTE + ' The compliance footer is added later by the sending layer, so do not write one here.'),
+    notice('info', 'This creates ONE draft for ' + c.name + ' from deep report revision ' + row.revision + '. ' + SENDING_NOTE + ' The verified compliance footer is added for you when you save (see the complete message below), so do not write one here.'),
     factList([['Report', 'revision ' + row.revision + ' · ' + row.report_sha256.slice(0, 12) + '…'], ['Stage-1 research run', row.base_run_sha256.slice(0, 12) + '…'], ['If either changes before you save', 'the save is refused and you are asked to refresh']]),
-    field('cc-dd-subject', 'Subject', subject), field('cc-dd-body', 'Message (edit it so it sounds like you)', body),
+    field('cc-dd-subject', 'Subject', subject), field('cc-dd-body', 'Message (edit it so it sounds like you)', body), preview.el,
     h('div', { class: 'cc-modal-field' }, h('label', { for: 'cc-dd-confirm' }, confirm, ' I read the evidence behind this message and I can stand behind every statement in it.')),
     problems);
-  let button = null;
   function validate() {
     const a = validateDraft(input()), t = validateTransfer(input());
     const first = Object.values(a.errors)[0] || Object.values(t.errors)[0];
     problems.textContent = a.ok && t.ok ? body.value.length + ' / ' + BODY_MAX + ' characters · ready to save as a draft.' : first;
-    if (button) button.disabled = !(a.ok && t.ok);
+    if (button) button.disabled = !(a.ok && t.ok) || !!state.blocked;
   }
-  [subject, body].forEach((el) => el.addEventListener('input', validate)); confirm.addEventListener('change', validate);
+  [subject, body].forEach((el) => el.addEventListener('input', () => { validate(); preview.refresh(); })); confirm.addEventListener('change', validate);
   const modal = openModal({ title: 'Create a draft from the report', content, onIdle: () => validate(), onClose: () => { if (state.reloadOnClose) ctx.reload(); },
     actions: [{ label: 'Cancel', onClick: (m) => m.close() }, { label: 'Save as draft', kind: 'primary', onClick: (m) => run(m, ctx, state, () => review.draftFromDeepReport(c.id, input()), () => 'Draft saved for ' + c.name + ' from the deep report. It is NOT approved. Open the Approval Queue to review, edit and approve or reject it.') }] });
   button = modal.buttons[1];
-  validate();
+  validate(); preview.refresh(true);
 }
 
 /**

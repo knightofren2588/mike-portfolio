@@ -142,6 +142,20 @@ test('a current ready report shows the decision, findings, internal pricing and 
   pageIsSafe();
 });
 
+test('Step 880-A: a stored report whose footer field says the sending layer adds it never reaches any deep-research screen or draft dialog', async () => {
+  const OLD = 'The compliance footer is added later by the sending layer. Opt-out instructions will be appended when sent.';
+  const r = report(); r.report.s19_suggested_message = { ...r.report.s19_suggested_message, footer: OLD, compliance_footer: OLD, notes: OLD };
+  const v = D.reportView(withCurrent(r, RUN));
+  assert.doesNotMatch(JSON.stringify(v), /sending layer|added later|appended when sent/, 'the view model drops the stored footer text');
+  mount(cand, ctxFor([r]));
+  assert.doesNotMatch(text(), /sending layer|added later|appended when sent/i);
+  assert.match(text(), /the verified compliance footer is added for you, by the database, when a draft is saved/, 'the screen says what is true: the database adds the footer when the draft is saved');
+  pageIsSafe();
+  button(/Create a draft from this report/).click();
+  const dlg = doc.body.textContent;
+  assert.doesNotMatch(dlg, /sending layer|added later|appended when sent/i);
+});
+
 test('a stale report is flagged and offers no draft button', () => {
   mount({ ...cand, research_run_sha256: RUN2 }, ctxFor([report()]));
   assert.match(text(), /STALE/); assert.match(text(), /No draft can be made from this report yet/);

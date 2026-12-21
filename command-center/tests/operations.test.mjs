@@ -10,6 +10,8 @@ const O = await load('utilities/operations.js');
 const D = await load('utilities/discovery.js');
 const S = await load('sendingStatus.js');
 const CFG = await load('config.js');
+const API = await load('api.js');
+const senderCapability = API.senderCapability;
 // Step 875: the shipped config now has the weekly pull ON. The tests that describe the OFF behaviour (still a supported setting) pass this explicitly.
 const OFF_CONFIG = Object.freeze({ weeklyPull: Object.freeze({ enabled: false, setOn: '2026-12-02', note: 'DISCOVERY_PULL_ENABLED is left unset on purpose.' }) });
 
@@ -140,7 +142,29 @@ test('waiting-to-send explanation comes from the database switch when it was rea
   const note = (sending) => view({ snap, sending }).ins.needsAttention.find((e) => e.kind === 'waiting').note;
   assert.match(note(sendOff()), /sending is switched off in the database/);
   assert.match(note(sendOn()), /switched on in the database\. Whether the n8n sender is running/);
-  assert.match(note({ available: false, reason: 'denied' }), /according to Command Center configuration/);
+  // Step 880-A: config.js now marks the Unified Sender as published, so the fallback wording only appears for a sender that is NOT marked published. Mark one that way for this check only.
+  const was = CFG.SENDER_WORKFLOWS.initial.published; CFG.SENDER_WORKFLOWS.initial.published = false;
+  try { assert.match(note({ available: false, reason: 'denied' }), /according to Command Center configuration/); } finally { CFG.SENDER_WORKFLOWS.initial.published = was; }
+});
+
+test('Step 880-A: the sender notices are corrected: one Unified Sender, supports Initial / Follow-Up 1 / Follow-Up 2, supported is kept apart from live publication, and nothing says the footer is still to be added', () => {
+  const W = CFG.SENDER_WORKFLOWS;
+  for (const t of ['initial', 'followup_1', 'followup_2']) {
+    assert.equal(W[t].workflow, 'Unified Sender', t); assert.equal(W[t].supported, true, t + ' is supported by the Unified Sender');
+    assert.equal(W[t].published, true, t + ' is marked published by the owner (the app cannot verify it)');
+  }
+  assert.match(W.followup_2.tested, /successfully tested on 2026-12-14/);
+  assert.equal(W.initial.tested, undefined);
+  const text = JSON.stringify(W) + JSON.stringify(CFG.AUTOMATION_SYSTEMS);
+  assert.doesNotMatch(text, /still to be added|not published yet|passed QA|Initial Approved Sender|Follow-Up Sender|never sent by it|refuses this type/);
+  // capability (supported) is reported apart from the owner flag, and nothing is ever reported as independently verified
+  const cap2 = senderCapability('followup_2');
+  assert.equal(cap2.supported, true); assert.equal(cap2.state, 'ready'); assert.equal(cap2.liveVerified, false); assert.match(cap2.tested, /2026-12-14/);
+  const none = senderCapability('followup_3'); assert.equal(none.supported, false); assert.equal(none.state, 'none');
+  // the System Status coverage lists all three types, each "supported" and each "not independently verified"
+  const fu = view({ snap: snapOf(), sending: sendOn() }).ins.systemHealth.systems.find((x) => x.key === 'followup_sender');
+  assert.deepEqual(fu.coverage.map((c) => [c.messageType, c.supported, c.liveVerified]), [['followup_1', true, false], ['followup_2', true, false]]);
+  assert.match(fu.coverage[1].tested, /successfully tested on 2026-12-14/);
 });
 
 test('submitted means handed to the mail server; the screens never claim delivery', () => {

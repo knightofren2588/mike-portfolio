@@ -7,6 +7,7 @@ import { openModal } from '../modal.js';
 import { approveMessage, rejectMessage, editDraft } from '../actions.js';
 import { senderWarning } from '../api.js';
 import { LIMITS } from '../config.js';
+import { footerPreview, footerBlocks, approveBlocks } from '../components/footerPreview.js';
 
 function companyOf(prospect) {
   return prospect ? (prospect.company_name || '(unnamed company)') : 'Unknown prospect';
@@ -57,16 +58,27 @@ async function runAction(modal, ctx, state, work, successText) {
 
 export function openApproveDialog(message, prospect, ctx) {
   const state = { reloadOnClose: false };
+  let approveButton = null, blocked = false;
+  // Step 880-A: you approve the COMPLETE message, footer included. This is the stored text, not a template: what you read is what is hash-frozen at approval and what is sent.
+  const preview = footerPreview({
+    getBody: () => (message.body === null || message.body === undefined ? '' : String(message.body)),
+    title: 'The complete message you are approving',
+    mode: 'approve',
+    intro: 'This is the exact text stored for this message. The approval freezes it: if anything changes afterwards the send is blocked and you start again.',
+    onResult: (r) => { blocked = approveBlocks(r); if (approveButton) approveButton.disabled = blocked; }
+  });
 
   const content = h('div', {},
-    h('p', { class: 'cc-muted', text: 'This marks the draft as approved so n8n can pick it up and send it. Nothing is sent from this page.' }),
+    h('p', { class: 'cc-muted', text: 'This marks the draft as approved. Nothing is sent from this page: an approved message is only sent later, inside a sending window that you open yourself on the Communication screen, and the database checks it again at that moment.' }),
     summary(message, prospect),
-    senderWarning(message.message_type) ? notice('warn', senderWarning(message.message_type)) : null
+    senderWarning(message.message_type) ? notice('warn', senderWarning(message.message_type)) : null,
+    preview.el
   );
 
-  openModal({
+  const modal = openModal({
     title: 'Approve this message?',
     content: content,
+    onIdle: () => { if (approveButton) approveButton.disabled = blocked; },
     onClose: () => { if (state.reloadOnClose) ctx.reload(); },
     actions: [
       { label: 'Cancel', onClick: (modal) => modal.close() },
@@ -75,10 +87,12 @@ export function openApproveDialog(message, prospect, ctx) {
         kind: 'primary',
         onClick: (modal) => runAction(modal, ctx, state,
           () => approveMessage(message.id),
-          'Approved: ' + companyOf(prospect) + ' — "' + (message.subject || '(blank subject)') + '". It is now queued for n8n to send; nothing was sent from this page.')
+          'Approved: ' + companyOf(prospect) + ' — "' + (message.subject || '(blank subject)') + '". Nothing was sent from this page. It can only be sent later, inside a sending window you open.')
       }
     ]
   });
+  approveButton = modal.buttons[1];
+  preview.refresh(true);
 }
 
 export function openRejectDialog(message, prospect, ctx) {
@@ -122,25 +136,29 @@ export function openEditDialog(message, prospect, ctx) {
   body.value = originalBody;
 
   const counter = h('p', { class: 'cc-muted cc-counter' });
+  // needsFooter: this saved text has no (or an older) footer, so saving it as it is still changes it: the database adds the current footer. That is how a footer-less draft is fixed.
+  let editBlocked = false, needsFooter = false;
+  const preview = footerPreview({ getBody: () => body.value, onResult: (r) => { editBlocked = footerBlocks(r); needsFooter = !!(r && r.available && r.configured && r.message && r.message.composeOk && r.message.wouldChange); validate(); } });
 
   const content = h('div', {},
     h('p', { class: 'cc-muted', text: 'Editing does not approve the message. You can still approve or reject it afterwards.' }),
     h('p', { class: 'cc-muted', text: companyOf(prospect) + (contactOf(prospect) ? ' · ' + contactOf(prospect) : '') + ' · ' + humanize(message.message_type) }),
     h('div', { class: 'cc-modal-field' }, h('label', { for: 'cc-edit-subject', text: 'Subject (may be blank)' }), subject),
     h('div', { class: 'cc-modal-field' }, h('label', { for: 'cc-edit-body', text: 'Body (required)' }), body),
-    counter
+    counter,
+    preview.el
   );
 
   let saveButton = null;
   function validate() {
     const bodyOk = body.value.trim() !== '';
-    const changed = subject.value.trim() !== originalSubject.trim() || body.value.trim() !== originalBody.trim();
+    const changed = subject.value.trim() !== originalSubject.trim() || body.value.trim() !== originalBody.trim() || needsFooter;
     counter.textContent = body.value.length + ' / ' + LIMITS.body + ' characters in the body' +
-      (bodyOk ? '' : ' · the body cannot be empty') + (changed ? '' : ' · no changes yet');
-    if (saveButton) saveButton.disabled = !(bodyOk && changed);
+      (bodyOk ? '' : ' · the body cannot be empty') + (changed ? (needsFooter && body.value.trim() === originalBody.trim() ? ' · saving adds the compliance footer' : '') : ' · no changes yet');
+    if (saveButton) saveButton.disabled = !(bodyOk && changed) || editBlocked;
   }
   subject.addEventListener('input', validate);
-  body.addEventListener('input', validate);
+  body.addEventListener('input', () => { validate(); preview.refresh(); });
 
   const modal = openModal({
     title: 'Edit draft',
@@ -160,5 +178,5 @@ export function openEditDialog(message, prospect, ctx) {
     ]
   });
   saveButton = modal.buttons[1];
-  validate();
+  validate(); preview.refresh(true);
 }

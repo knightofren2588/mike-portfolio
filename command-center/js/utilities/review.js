@@ -87,6 +87,10 @@ const REFUSALS = {
   crm_status_suppressed: 'This business or its domain is on the suppression list. It cannot be contacted and cannot be verified.',
   overture_release_unknown: 'The discovery run has no directory release recorded, so intake cannot record where this business came from.',
   human_verification_not_attested: 'Tick the box to confirm you checked the business yourself.',
+  footer_not_configured: 'The compliance footer has not been verified in the database yet, so no draft can be saved. Nothing was saved.',
+  other_footer_present: 'The message already ends with a different footer or contact block. Remove it: the verified footer is added for you. Nothing was saved.',
+  footer_text_repeated: 'The footer text already appears inside the message. Remove it: the footer is added for you, once, at the end. Nothing was saved.',
+  empty_body: 'The message is empty. Nothing was saved.',
   invalid_company_name: 'The directory name is not usable. Nothing was saved.',
   invalid_website: 'The listed website is not a valid address. Nothing was saved.',
   invalid_website_domain: 'The listed website is not a valid address. Nothing was saved.',
@@ -189,8 +193,8 @@ export function outcomeOf(action, data) {
 // ---------------------------------------------------------------------------------------------------------------------------------
 // A suggested first message. It is a STARTING POINT that the owner edits; nothing is sent from here and nothing is auto-approved.
 // Rules it follows (from the approved outreach decisions): only a confirmed, evidenced observation is mentioned; no price, no
-// promised result, no security finding, no invented detail about the business or its owner; the compliance footer is added by the
-// sending layer, never written here; the greeting is generic because no contact name is stored.
+// promised result, no security finding, no invented detail about the business or its owner; the compliance footer is added by the DATABASE when the draft is saved,
+// never written here; the greeting is generic because no contact name is stored.
 const SIGN_OFF = 'Mike Butcher\nStark Tech Studios';
 
 const clip = (s, n) => { const t = str(s).replace(/\s+/g, ' ').trim(); return t.length > n ? t.slice(0, n - 1).replace(/\s+\S*$/, '') + '…' : t; };
