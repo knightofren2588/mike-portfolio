@@ -13,10 +13,10 @@ import { h, notice, factList, badge, fmtDateTime, fmtRelative, emptyState } from
 import { openModal } from '../modal.js';
 import { comm } from '../communicationActionsLive.js';
 import { panel, loadingState } from '../components/ui.js';
-import { footerWarnings } from '../utilities/findings.js';
+import { footerPreview, footerBlocks } from '../components/footerPreview.js';
 import { messageTypeLabel } from '../utilities/labels.js';
 import { sendingReasonText } from '../utilities/operations.js';
-import { WINDOW, SUPPRESS_REASONS, NOTE_MAX, FOLLOWUP_DAYS_MAX, footerFrom, starterFollowup, replyReasonText } from '../utilities/communication.js';
+import { WINDOW, SUPPRESS_REASONS, NOTE_MAX, FOLLOWUP_DAYS_MAX, starterFollowup, replyReasonText } from '../utilities/communication.js';
 
 export const title = 'Communication';
 
@@ -262,25 +262,28 @@ function repliesPanel(ctx) {
 
 // ---------------------------------------------------------------------------------------------------------------- 4. follow-ups
 export function openFollowupDraftDialog(c, ctx) {
-  const initial = (ctx.snap.messagesByProspect && ctx.snap.messagesByProspect.get(String(c.id)) || []).find((m) => m.message_type === 'initial');
-  const starter = starterFollowup(c.next_type, footerFrom(initial && initial.body));
+  // Step 880-A: the verified footer is added by the DATABASE when the draft is saved. The browser no longer copies a footer from the first email (that is how a follow-up
+  // inherited "no footer" from a first email that had none).
+  const starter = starterFollowup(c.next_type, '');
   const subject = h('input', { id: 'cc-fu-subject', type: 'text', maxlength: '200', spellcheck: 'true' });
   const body = h('textarea', { id: 'cc-fu-body', rows: '12', maxlength: '5000', spellcheck: 'true' });
   subject.value = starter.subject; body.value = starter.body;
-  const warn = h('p', { class: 'cc-muted' });
-  const sync = () => { const w = footerWarnings(body.value); warn.textContent = w.length ? 'Looks like it is missing: ' + w.join(' and ') + '. The database will refuse it without these.' : 'Opt-out line and postal address found.'; };
-  body.addEventListener('input', sync); sync();
-  openModal({
+  let createButton = null, blocked = false;
+  const preview = footerPreview({ getBody: () => body.value, intro: 'Your text above plus the verified compliance footer: exactly what will be stored. Nothing is approved or sent.', onResult: (r) => { blocked = footerBlocks(r); if (createButton) createButton.disabled = blocked; } });
+  body.addEventListener('input', () => preview.refresh());
+  const modal = openModal({
+    onIdle: () => { if (createButton) createButton.disabled = blocked; },
     title: 'Write the ' + messageTypeLabel(c.next_type) + ' draft for ' + c.company_name,
     content: h('div', {},
       h('p', { class: 'cc-muted', text: 'This creates a DRAFT only. It is not approved and nothing is sent. Edit it freely, then approve it in the Approval Queue.' + (c.sender_enabled === false ? ' Note: the sender cannot send this type yet.' : '') }),
-      field('cc-fu-subject', 'Subject', subject), field('cc-fu-body', 'Message', body), warn),
+      field('cc-fu-subject', 'Subject', subject), field('cc-fu-body', 'Message', body), preview.el),
     actions: [
       { label: 'Cancel', onClick: (m) => m.close() },
       { label: 'Create draft', kind: 'primary', onClick: (m) => run(m, ctx, () => api(ctx).createFollowupDraft(c.id, c.next_type, subject.value, body.value),
         (o) => o.kind === 'already_exists' ? 'A follow-up already exists for this business. Open the Approval Queue.' : 'Draft created. It is NOT approved. Review it in the Approval Queue.') }
     ]
   });
+  createButton = modal.buttons[1]; preview.refresh(true);
 }
 
 export function openScheduleDialog(c, ctx) {

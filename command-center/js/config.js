@@ -30,21 +30,40 @@ export const LIMITS = { subject: 300, body: 20000, reason: 1000 };
 // config.js"). It is used ONLY to warn that an approved message may wait because nothing is set up to send it.
 //
 //   workflow   the name shown in warnings
-//   published  true once you have published that workflow in n8n (set it yourself)
+//   supported  true when that workflow is built to send this message type (a capability fact, from the workflow's design and its tests)
+//   tested     optional short note on a successful test (shown on System Status)
+//   published  YOUR declaration that the workflow is published/running in n8n (set it yourself). Command Center cannot see n8n, so it NEVER
+//              independently verifies this: every screen words it "according to Command Center configuration".
 //   note       optional extra sentence shown in the warning
 //
+// "Supported" and "published" are two different things: supported = the Unified Sender can send this type; published = what you say is live.
 // A message type with no entry (or null) means "no sender workflow configured for this type".
+// Step 880-A: corrected. The older entries described the legacy sender workflows as waiting to be published, and a footer that the sender was
+// going to add. Neither is true any more: the one sender in use is the Gate 9 Unified Sender (it sends the exact
+// approved text and adds nothing to it), and the compliance footer is part of the message itself, added by the DATABASE when a draft is saved and checked again
+// at approval and at send. The Unified Sender supports Initial, Follow-Up 1 and Follow-Up 2 (Follow-Up 2 was successfully tested on 2026-12-14).
+// Whether anything is actually sent is decided by the database (sending switch, daily cap and a sending window you open), not by this flag.
+// Keep the flags below in line with n8n yourself; this screen cannot see n8n.
 export const SENDER_WORKFLOWS = {
   initial: {
-    workflow: 'Initial Approved Sender',
-    published: false,
-    note: 'It passed QA but is not published yet (the production opt-out footer is still to be added).'
+    workflow: 'Unified Sender',
+    supported: true,
+    published: true,
+    note: 'It sends only approved messages, only inside a sending window you open, and adds nothing to the text. The compliance footer is already part of the approved message.'
   },
   followup_1: {
-    workflow: 'Follow-Up Sender',
-    published: false
+    workflow: 'Unified Sender',
+    supported: true,
+    published: true,
+    note: 'The same sender handles the first follow-up. The compliance footer is already part of the approved message.'
+  },
+  followup_2: {
+    workflow: 'Unified Sender',
+    supported: true,
+    tested: 'Follow-Up 2 was successfully tested on 2026-12-14.',
+    published: true,
+    note: 'The same sender handles the second follow-up. The compliance footer is already part of the approved message.'
   }
-  // followup_2: no sender workflow configured yet
 };
 
 // Lead score colour bands for the score badge (0-100). Display only.
@@ -88,13 +107,13 @@ export const ATTENTION = {
 // systems it is set here: true / false, or null = not tracked.
 export const AUTOMATION_SYSTEMS = [
   {
-    key: 'initial_sender', label: 'Initial Approved Sender', kind: 'sender', messageTypes: ['initial'],
-    capability: 'Sends approved first-contact (initial) messages.',
+    key: 'initial_sender', label: 'Unified Sender (first emails)', kind: 'sender', messageTypes: ['initial'],
+    capability: 'Sends approved first-contact (initial) messages, one claim at a time, only inside a sending window you open.',
     evidenceActivityTypes: ['initial_sent', 'initial_send_failed']
   },
   {
-    key: 'followup_sender', label: 'Follow-Up Sender', kind: 'sender', messageTypes: ['followup_1', 'followup_2'],
-    capability: 'Sends approved follow-up messages.',
+    key: 'followup_sender', label: 'Unified Sender (follow-ups)', kind: 'sender', messageTypes: ['followup_1', 'followup_2'],
+    capability: 'Sends approved first and second follow-ups through the same sender (Follow-Up 2 was successfully tested on 2026-12-14). Supported message types are shown separately from live publication, which Command Center cannot verify.',
     evidenceActivityTypes: ['followup_1_sent', 'followup_2_sent', 'followup_1_send_failed', 'followup_2_send_failed'],
     includesOverdueFollowups: true
   },

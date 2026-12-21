@@ -15,6 +15,9 @@ const S = await load('sendingStatus.js');
 const F = await load('utilities/findings.js');
 const view = await load('views/communication.js');
 const modal = await load('modal.js');
+const CC = await load('complianceCheck.js');
+// Step 880-A: every dialog asks the database for the complete message; the tests answer it locally and record what was asked.
+const asked = []; CC.compliance.check = async (b) => { asked.push(b); return CC.normalizeCompliance({ configured: true, ok: true, footer: { version: 2, sha256: 'a'.repeat(64), company: 'Test Co', verified_at: '2026-12-21T00:00:00Z' }, message: { compliant_as_written: false, check: 'footer_missing', compose_ok: true, would_change: true, full_body: String(b) + '\n\n--\nFOOTER-STUB-LINE' } }); };
 
 const P1 = '11111111-2222-4333-8444-555555555551', M1 = '11111111-2222-4333-8444-5555555555a1', R1 = '11111111-2222-4333-8444-5555555555b1';
 const tick = async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setImmediate(r)); };
@@ -308,7 +311,7 @@ test('Held replies: a list that fails to load shows a notice and the rest of the
   assert.match(doc.body.textContent, /code XX000\)\. The rest of the page still works/); assert.ok(buttonNamed(/^Pause all sending now/));
 });
 
-test('Follow-ups: only a due, unblocked business gets a draft button; the draft starts from the first e-mail\'s footer, warns if it is removed, and creates an UNAPPROVED draft', async () => {
+test('Follow-ups: only a due, unblocked business gets a draft button; the draft NO LONGER copies a footer in the browser (the database adds it) and shows the complete message, and creates an UNAPPROVED draft', async () => {
   const rows = [
     { id: P1, company_name: 'Due Co', next_type: 'followup_1', due: true, on_hold: false, approved_to_contact: true, suppressed: false, existing_message_status: null, other_open_message: false, sender_enabled: true, next_followup_at: '2026-12-09T00:00:00Z' },
     { id: 'p2', company_name: 'Hold Co', next_type: 'followup_1', due: false, on_hold: true, approved_to_contact: true, suppressed: false, existing_message_status: null, other_open_message: false, sender_enabled: true, next_followup_at: null },
@@ -322,10 +325,9 @@ test('Follow-ups: only a due, unblocked business gets a draft button; the draft 
   assert.equal(doc.body.querySelectorAll('button').filter((b) => /^Put on hold/.test(b.textContent)).length, 3, 'not the one already on hold, not the suppressed one');
   buttonNamed(/^Write Follow-Up 1 draft/).click(); assertCspClean('draft dialog');
   const body = doc.body.querySelector('#cc-fu-body');
-  assert.match(body.value, /100 Example Street/); assert.match(body.value, /reply STOP/); assert.match(openDialog().textContent, /Opt-out line and postal address found/);
-  body.value = 'A message with enough words in it to pass the length check, but with no footer at all in it.'; body.dispatch('input');
-  assert.match(openDialog().textContent, /missing: an opt-out line.* and a postal address/);
-  body.value = 'A message with enough words in it. Mike Butcher, 100 Example Street, Sampletown, OH 43000. Reply STOP to opt out.'; body.dispatch('input');
+  assert.doesNotMatch(body.value, /Example Street|reply STOP|unsubscribe/i, 'the browser copies no footer: the database adds the verified one');
+  await tick(); assert.match(openDialog().textContent, /The complete message, as it will be sent/); assert.match(openDialog().textContent, /FOOTER-STUB-LINE/, 'the complete message comes from the database check');
+  body.value = 'A message with enough words in it to pass the length check, written by hand for this business.'; body.dispatch('input');
   dialogButton('Create draft').click(); await tick();
   const call = c.calls.find((x) => x.name === 'createFollowupDraft');
   assert.deepEqual([call.args[0], call.args[1], call.args[2]], [P1, 'followup_1', 'Following up on my note']);

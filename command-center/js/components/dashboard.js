@@ -246,7 +246,8 @@ export function healthCard(system, now, compact) {
 
   const coverage = system.coverage.length
     ? h('ul', { class: 'cc-list' }, system.coverage.map((c) => h('li', {
-        text: c.label + ': ' + (c.state === 'ready' ? 'sender marked as published' : c.state === 'unready' ? 'sender listed, not marked as published' : 'no sender workflow configured') })))
+        text: c.label + ': ' + (c.supported ? 'supported by the sender' : 'not listed as supported') + (c.tested ? ' (' + c.tested + ')' : '') + '; ' +
+          (c.state === 'ready' ? 'marked as published by you' : c.state === 'unready' ? 'listed, not marked as published' : 'no sender workflow configured') + ' (live status not independently verified)' })))
     : null;
   const sources = h('ul', { class: 'cc-list' }, system.evidenceSources.map((s) =>
     h('li', { text: s.source + ': ' + (s.at ? fmtDateTime(s.at) : 'none') })));

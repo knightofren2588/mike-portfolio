@@ -427,7 +427,7 @@ export function buildInsights(snap, options) {
       sources.push({ source: 'newest ' + (sys.evidenceActivityTypes || []).join(' / ') + ' activity', t: maxOf(actTimes(sys.evidenceActivityTypes || [])) });
       const entries = types.map((t) => cfg.SENDER_WORKFLOWS[t]).filter(Boolean);
       published = entries.length ? entries.every((e) => !!e.published) : null;
-      coverage = types.map((t) => ({ messageType: t, label: messageTypeLabel(t), state: senderState(t, cfg) }));
+      coverage = types.map((t) => { const e = cfg.SENDER_WORKFLOWS[t]; return { messageType: t, label: messageTypeLabel(t), state: senderState(t, cfg), supported: !!(e && e.supported === true), tested: (e && e.tested) || null, liveVerified: false }; });
 
       const waitingHere = approvedWaiting.filter(mine);
       const expected = waitingHere.length > 0 && waitingHere.every((m) => senderState(m.message_type, cfg) !== 'ready');
