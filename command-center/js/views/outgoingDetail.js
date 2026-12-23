@@ -8,7 +8,7 @@ import { h, badge, notice, factList, textBlock, fmtDateTime } from '../dom.js';
 import { panel, renderDetails } from '../components/ui.js';
 import { activityLabel, activityKind, messageTypeLabel } from '../utilities/labels.js';
 import { hrefProspect } from '../utilities/query.js';
-import { outgoingState, providerIdOf, activitiesForMessage, deliveryEvidence } from '../utilities/outgoing.js';
+import { outgoingState, providerIdOf, activitiesForMessage, deliveryEvidence, archiveOf } from '../utilities/outgoing.js';
 
 export const title = 'Outgoing email';
 
@@ -39,6 +39,7 @@ export function render(container, ctx) {
   const state = outgoingState(m, now);
   const audit = activitiesForMessage(snap.activities, m.id);
   const ev = deliveryEvidence(m, providerId, audit);
+  const arch = archiveOf(ctx.archive, m);
 
   container.appendChild(backLink());
   container.appendChild(h('h1', { class: 'cc-h1', text: m.subject || '(no subject)' }));
@@ -60,7 +61,9 @@ export function render(container, ctx) {
       ['', h('span', { class: 'cc-muted', text: ev.smtp.detail })],
       ['Provider Message-ID', messageIdValue],
       ['Recipient-server acceptance', h('span', {}, badge('Not recorded', 'warn'), ' ' + ev.recipient.headline)],
-      ['', h('span', { class: 'cc-muted', text: ev.recipient.detail })]
+      ['', h('span', { class: 'cc-muted', text: ev.recipient.detail })],
+      ['Sent-folder copy', h('span', {}, badge(arch.label, arch.kind))],
+      ['', h('span', { class: 'cc-muted', text: arch.detail + (arch.reason ? ' ' + arch.reason : '') })]
     ])
   ));
 

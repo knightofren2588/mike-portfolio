@@ -10,6 +10,7 @@ import { sb, startupError } from './supabaseClient.js';
 import * as auth from './auth.js';
 import { getSnapshot, clearCache, isAwaitingApproval, getDiscovery, peekDiscovery, getDiscoveryFindings, getDeepData, getDeepOverview, getDiscoveryHealth, getProviderMessageIds, getOperationsDiscovery } from './api.js';
 import { getSendingStatus, clearSendingStatus } from './sendingStatus.js';
+import { getArchiveStatus, clearArchiveStatus } from './mailboxArchive.js';
 import { h, clear, notice } from './dom.js';
 import { closeActiveModal } from './modal.js';
 import { endSession, onSessionEnd } from './utilities/session.js';
@@ -218,6 +219,7 @@ async function renderRoute() {
     // Outgoing Email History also reads the provider Message-IDs (one read-only select; a problem there never blocks the page).
     if (r.name === 'outgoing') {
       ctx.providerIds = await getProviderMessageIds();
+      ctx.archive = await getArchiveStatus();   // Step 880-B: read-only, fail-soft; a problem there only changes the Sent-folder column
       if (token !== renderToken || !main || !shell) return;
     }
 
@@ -311,6 +313,7 @@ async function reload() {
   shell.setRefreshing(true);
   try {
     clearSendingStatus(); // Refresh re-reads the sending status too
+    clearArchiveStatus(); // ... and the Sent-folder archive status
     await getSnapshot({ force: true });
   } catch (err) {
     if (shell) shell.setRefreshing(false);
