@@ -325,6 +325,7 @@ a.cc-chip:hover { border-color: var(--accent); }
 .cc-acell-when, .cc-acell-type { white-space: nowrap; }
 .cc-acell-when .cc-when-main { font-weight: 600; }
 .cc-acell-details { min-width: 14rem; }
+.cc-acell-archive { min-width: 9rem; }   /* Step 880-B: Sent-folder copy column of Outgoing Email History */
 .cc-scell-system { font-weight: 600; }
 
 /* ---------- draft controls ---------- */
@@ -471,6 +472,8 @@ body.cc-modal-open { overflow: hidden; }
   .cc-acell-when .cc-when { align-items: flex-end; }
   .cc-acell-prospect { grid-area: prospect; }
   .cc-acell-details { grid-area: details; min-width: 0; }
+  .cc-atable.cc-otable tr.cc-arow { grid-template-areas: "type when" "archive archive" "prospect prospect" "details details"; }   /* Step 880-B: one extra line for the Sent-folder copy */
+  .cc-acell-archive { grid-area: archive; min-width: 0; }
   .cc-kv { grid-template-columns: 1fr; gap: 0.1rem; }
   .cc-kv dd { margin-bottom: 0.45rem; }
   .cc-details-inline > summary { min-height: 44px; }
